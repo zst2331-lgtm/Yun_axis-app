@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>회원 식단 제공</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 임상 기록지처럼 차분하고 정확하게, 트레이너가 회원 앞에서 바로 쓰는 도구
+   IDEA: 회원에게 건네는 식단 카드 한 장 — 왼쪽은 문진표, 오른쪽은 찢어 건네는 처방 슬립
+   PICTURE: 큰 하루 칼로리 숫자 + 에너지 구성 막대(BMR·생활활동·운동·조정) + 매크로 막대
+   COLOUR and TYPE: 흰 종이, 먹색 잉크, 코랄 레드 한 가지 강조 / IBM Plex Sans KR + 숫자 Outfit
+   LAYOUT: 입력 왼쪽, 식단 요약 오른쪽 고정, 아래로 식사 시간표·영양제·주의·카톡 문구 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--paper:light-dark(#f6f5f2,#1b1e22);--ink:light-dark(#17191c,#eceae6);--mute:light-dark(#5d6168,#a3a7ad);--line:light-dark(#dcdad5,#30343a);--acc:#e8492e;--acc2:light-dark(#fde7e2,#3a1f1a);--p:#e8492e;--c:light-dark(#2f6fde,#6b9cf0);--f:light-dark(#e2a400,#f0c040);--warn:light-dark(#9a3412,#fdba74);--warnbg:light-dark(#fff3ec,#2a1a12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:Outfit,"IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+header{padding:22px max(4vw,16px) 14px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(26px,3.4vw,36px);line-height:1.05;margin:0;text-wrap:balance}
+header p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.saved{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(16px,3vw,40px);padding:20px max(4vw,16px);max-width:1320px;margin:auto}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 18px}
+legend{font-weight:700;font-size:15px;padding:0 0 6px}
+legend span{color:var(--acc);font-family:Outfit;margin-right:6px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px 12px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=number],input[type=text],input[type=time],input[type=date],select{height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px}
+.chk label{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:14px;min-height:36px}
+.chk input{width:18px;height:18px;accent-color:var(--acc)}
+.sublg{font-weight:700;font-size:14px;margin:16px 0 6px}
+.hint{font-size:12.5px;color:var(--mute);margin:6px 0 0}
+button{height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);cursor:pointer;font-weight:500}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.slip{position:static;align-self:start;background:var(--paper);border-radius:14px;padding:clamp(16px,2.4vw,28px);border:1px solid var(--line)}
+@media(max-width:900px){.slip{position:static}}
+.slip h2{margin:0;font-size:14px;color:var(--mute);font-weight:500}
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 4px}
+.big b{font-size:clamp(52px,7vw,84px);line-height:1;font-weight:800;color:var(--acc)}
+.big span{font-size:18px;color:var(--mute)}
+.sub{font-size:15px;margin:0 0 14px}
+.stackbar{display:flex;height:34px;border-radius:6px;overflow:hidden;margin:6px 0 6px}
+.stackbar div{display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.macros{display:grid;gap:10px;margin:18px 0 6px}
+.mrow{display:grid;grid-template-columns:4.6em minmax(0,1fr) 7.4em;gap:10px;align-items:center;font-size:14px}
+.mrow .bar{height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.mrow .bar div{height:100%}
+.mrow .v{text-align:right;white-space:nowrap}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:16px 0 4px}
+.kv div{border-top:2px solid var(--ink);padding-top:6px}
+.kv small{display:block;color:var(--mute);font-size:12.5px}
+.kv strong{font-size:20px}
+.warns{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.warns li{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:8px 12px;font-size:14px}
+.full{grid-column:1/-1}
+section h3{font-size:clamp(22px,2.4vw,28px);margin:8px 0 10px;line-height:1.1}
+.sched{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sched li{display:grid;grid-template-columns:5.2em minmax(0,1fr) auto;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.sched .t{font-size:24px;font-weight:700;white-space:nowrap}
+.sched .tag{display:inline-block;font-size:12px;background:var(--acc2);color:var(--acc);border-radius:4px;padding:1px 6px;margin-left:6px}
+.sched .m{text-align:right;font-size:13.5px;color:var(--mute);white-space:nowrap}
+@media(max-width:600px){.sched li{grid-template-columns:4.4em minmax(0,1fr)}.sched .m{grid-column:2;text-align:left}}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+.grade{font-family:Outfit;font-weight:700}
+.notes{display:grid;gap:6px;padding-left:18px;margin:0}
+textarea{width:100%;min-height:220px;font:14px/1.6 "IBM Plex Sans KR",sans-serif;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.sched li .menu{grid-column:2/-1;font-size:14.5px;line-height:1.7}
+.menu span{display:inline-block;white-space:nowrap;margin-right:4px}
+.kwarn{border:1px solid var(--acc);border-radius:8px;padding:10px 12px;margin:0 0 8px;color:var(--acc);font-size:14px;line-height:1.6}
+.kwarn[hidden]{display:none}
+.ai{border:1px solid var(--acc);border-radius:10px;padding:12px;margin:0 0 12px;display:grid;gap:8px}
+.ai textarea{min-height:72px}
+.ai .row{display:flex;gap:8px;flex-wrap:wrap}
+.ai select{height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+.menu .sep{color:var(--mute);margin-right:4px}
+.menu .ed{all:unset;cursor:pointer;border-bottom:1px dashed currentColor}
+.menu .ed:hover,.menu .ed:focus-visible{color:var(--acc)}
+.menu em{font-style:normal;color:var(--mute);font-size:13px}
+.menu .tot{display:block;color:var(--mute);font-size:12.5px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 12px}
+.ctl label{flex:1 1 240px}
+.dim td{opacity:.42}
+.pill{display:inline-block;font-size:11.5px;border:1px solid var(--line);border-radius:4px;padding:0 5px;margin:1px 3px 1px 0;white-space:nowrap;color:var(--mute)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl{max-height:560px;overflow:auto;border-top:1px solid var(--line)}
+.tbl thead th{position:sticky;top:0;background:var(--bg)}
+@media(max-width:600px){.sched li .menu{grid-column:1/-1}}
+.addb,.addm{height:40px;padding:0 12px;font-size:14px}
+.sched .tm{all:unset;cursor:pointer;font-family:Outfit,sans-serif;font-size:24px;font-weight:700;border-bottom:2px dashed var(--line);white-space:nowrap}
+.sched .tm:hover,.sched .tm:focus-visible{color:var(--acc);border-color:var(--acc)}
+.sched .tm.ov{color:var(--acc)}
+.sched .tcol{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.sched .slotX{height:30px;padding:0 10px;font-size:13px;border:1px solid var(--acc);color:var(--acc);background:none;border-radius:6px;white-space:nowrap}
+.sched .slotX:hover{background:var(--acc2)}
+.slotbar{border:1px dashed var(--acc);border-radius:10px;padding:10px 12px;margin-top:12px}
+.sched input.tin{height:40px;font-size:18px;width:7.5em;padding:0 6px}
+.addm{margin-top:6px;border-style:dashed}
+.menu .pin{background:var(--acc2);border-radius:4px;padding:0 2px 0 6px}
+.rm{height:28px;width:28px;padding:0;border:0;background:none;color:var(--acc);font-size:18px;line-height:1;vertical-align:middle}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--paper);border-top:2px solid var(--acc);box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:16px max(4vw,16px) calc(16px + env(safe-area-inset-bottom))}
+.sheet[hidden]{display:none}
+.sheet .in{max-width:720px;margin:auto;display:grid;gap:10px}
+.sheet{max-height:85vh;overflow:auto}
+.sheet .g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.sheet .g4 label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sheet .g4 input{height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--bg)}
+.pill.edp{border-color:var(--acc);color:var(--acc)}
+.sheet .row{display:flex;gap:10px;flex-wrap:wrap}
+.menu span[data-dm]{cursor:grab}
+.menu span[data-dm]:active{cursor:grabbing}
+.sched li.dropon{outline:2px dashed var(--acc);outline-offset:-2px;background:var(--acc2)}
+main[hidden]{display:none}
+.tabs{display:flex;gap:6px;padding:8px max(4vw,16px) 0;border-bottom:1px solid var(--line)}
+.tab{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font-weight:700;color:var(--mute);padding:0 14px}
+.tab.on{color:var(--ink);border-bottom-color:var(--acc)}
+:root{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+.ibcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.mini{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--paper)}
+.mini .mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mini .mh em{font-style:normal;color:var(--mute);font-size:13px}
+.mini svg{width:100%;height:auto;display:block;overflow:visible}
+.mini .ax{stroke:var(--line);stroke-width:1}
+.mini .lbl{font:600 12px Outfit,sans-serif;fill:var(--ink)}
+.mini .tk{font:11px "IBM Plex Sans KR",sans-serif;fill:var(--mute)}
+.fb li{background:var(--paper);color:var(--ink);border-left:3px solid var(--acc)}
+.ibform label{flex:1 1 105px}
+.chk2 li{grid-template-columns:5.2em minmax(0,1fr) auto;align-items:center}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.sg{height:36px;padding:0 10px;font-size:13.5px;border-color:var(--line)}
+.sg.on.s2{background:#2e9e5b;border-color:#2e9e5b;color:#fff}.sg.on.s1{background:#d28e05;border-color:#d28e05;color:#fff}.sg.on.s0{background:var(--acc);border-color:var(--acc);color:#fff}
+.strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:2px}
+.cell{height:52px;padding:2px;border:0;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;line-height:1.2}
+.cell b{font-family:Outfit,sans-serif;font-size:14px}
+.cell.cur{outline:2px solid var(--ink);outline-offset:1px}
+.tip{position:fixed;z-index:50;background:var(--ink);color:var(--bg);font-size:12.5px;padding:4px 8px;border-radius:6px;pointer-events:none;white-space:nowrap}
+@media(max-width:600px){.chk2 li{grid-template-columns:4.4em minmax(0,1fr)}.chk2 .seg{grid-column:1/-1}}
+.gapbox{position:fixed;right:12px;top:50%;transform:translateY(-50%);z-index:15;background:var(--paper);border:1.5px solid var(--acc);border-radius:10px;padding:10px 12px;width:210px;font-size:13.5px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.gapbox .gh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gapbox .gx{height:28px;width:28px;padding:0;font-size:16px;line-height:1;border-color:var(--line)}
+.gapbox .gr{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-weight:700}
+.gapbox .gs{color:var(--mute);font-size:12px;text-align:right}
+.gapbox .lack{color:var(--acc)}.gapbox .over{color:var(--c)}.gapbox .ok{color:#2e9e5b}
+.gapbox.min #gapBody{display:none}
+.gapbox.away{display:none}
+.gapbox .gh{cursor:move;touch-action:none;user-select:none}
+.gapbox.drag{opacity:.85;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.gapbox .gh b::before{content:'⠿ ';color:var(--mute);font-weight:400}
+@media(max-width:900px){.gapbox{top:auto;bottom:12px;transform:none;width:190px;font-size:12.5px}}
+.supps{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.supp{display:inline-flex;align-items:center;gap:4px;font-size:14px;border:2px solid #d6335b;border-radius:6px;padding:0 2px 0 6px;background:var(--bg)}
+.supp i{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#d6335b;border-radius:3px;padding:0 4px}
+.supp .srm{height:28px;width:28px;padding:0;border:0;background:none;color:#d6335b;font-size:18px}
+.suppsum{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 0;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.refs{font-size:13.5px;color:var(--mute);display:grid;gap:4px;padding-left:18px}
+.foot{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;color:var(--mute)}.stack td:empty{display:none}}
+
+/* 투약 캘린더 테마로 맞춤 (3페이지에 들어갈 때) */
+:root{--bg:light-dark(#fff,#04140d);--paper:light-dark(#f2f7f4,#0b2219);--ink:light-dark(#0b0b0b,#eaf6f0);--mute:light-dark(#5d6661,#93a89d);--line:light-dark(#0b0b0b,#2d4a3d);--acc:light-dark(#00875a,#2fd39a);--acc2:light-dark(#ffd6e0,#4a2430);--p:#00a86b;--c:#2f6fed;--f:#f29f05;--warn:light-dark(#5a1326,#ffd6e0);--warnbg:light-dark(#ffd6e0,#4a2430)}
+body{font-family:"Schibsted Grotesk","Noto Sans KR",system-ui,sans-serif}
+.num,.grade,legend span,.sched .tm,.cell b,.mini .lbl{font-family:"Schibsted Grotesk","Noto Sans KR",sans-serif}
+header{background:#00a86b;color:#04140d;border-bottom:0}
+header h1{font-weight:800}header p{color:#04140d}
+header select,header button{border:2px solid #04140d;background:transparent;color:#04140d;border-radius:999px;font-weight:600}
+header select option{color:#0b0b0b;background:#fff}
+h1,h2,h3,legend,summary{font-weight:800}
+input[type=number],input[type=text],input[type=time],input[type=date],select,textarea,.sheet .g4 input{border:2px solid var(--line);border-radius:10px}
+button{border:2px solid var(--line);border-radius:10px;font-weight:600}
+button.pri{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.tabs{border-bottom:2px solid var(--line)}
+.tab{border:0;border-bottom:4px solid transparent}
+.tab.on{border-bottom-color:#00a86b}
+.slip{border:2px solid var(--line)}
+.big b{color:var(--acc)}
+.kv div{border-top:3px solid var(--ink)}
+.ai{border:2px solid var(--line);border-radius:14px}
+.kwarn{border:2px solid #d6335b;color:light-dark(#a3123a,#ff9ab4)}
+.sched li.dropon{background:var(--acc2)}
+.sched .tag{background:var(--acc2);color:light-dark(#5a1326,#ffd6e0)}
+.mini,.gapbox{border:2px solid var(--line)}
+.gapbox{border-color:#00a86b}
+.sheet{border-top:3px solid #00a86b}
+.fb li{border-left:4px solid #00a86b}
+.menu .pin{background:var(--acc2)}
+.pill.edp{border-color:#d6335b;color:#d6335b}
+.sg.on.s0{background:#d6335b;border-color:#d6335b}
+
+.ai[hidden]{display:none}
+.pls{list-style:none;margin:0 0 8px;padding:0;border-top:1px solid var(--line)}.pls li{padding:10px 0;border-bottom:1px solid var(--line);display:grid;gap:4px}.plh{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.plh .act{margin-left:auto;display:flex;gap:6px;align-items:center}.plh .rm{width:auto;min-width:28px;padding:0 6px}.plm{white-space:pre-wrap;font:inherit;font-size:13.5px;line-height:1.6;margin:6px 0 0}
+#mvRow[hidden]{display:none}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div><h1>회원 식단 제공</h1><p>입력하는 즉시 식단 요약이 갱신됩니다 · 아래 값은 예시 회원입니다</p></div>
+  <div class="saved">
+    <select id="memberList" aria-label="저장된 회원"><option value="">저장된 회원 불러오기</option></select>
+    <button id="saveBtn">회원 저장</button><button id="delBtn">삭제</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist"><button type="button" class="tab on" data-p="1" role="tab" aria-selected="true">1 식단 제공</button><button type="button" class="tab" data-p="2" role="tab" aria-selected="false">2 인바디 · 식단 체크</button></nav>
+<main id="page1">
+<form id="f" autocomplete="off">
+  <div class="ai" id="ibBox" hidden>
+    <label for="ibT"><b>인바디 · 회원 정보 자동 입력</b> <span class="foot">인바디 결과지 사진을 올리거나 상담 내용을 적으면 아래 칸을 채웁니다</span></label>
+    <div class="row" id="ibFileRow" style="align-items:center"><input type="file" id="ibF" accept="image/*,application/pdf,.pdf" multiple aria-label="인바디 사진"><span class="foot" id="ibFiles"></span></div>
+    <textarea id="ibT" rows="3" placeholder="예: 남 34세 175cm 82kg 체지방 24%, 사무직, 7시 기상 12시 취침, 저녁 7시 반 운동 주 3회 1시간, 3개월에 75kg 목표, 고혈압약 복용 (사진을 복사해서 여기에 붙여넣어도 됩니다)"></textarea>
+    <div class="row"><button type="button" class="pri" id="ibGo">자동 입력</button><button type="button" id="ibUndo" hidden>입력 전으로 되돌리기</button><button type="button" id="ibLog" hidden>2페이지 인바디 기록에 추가</button></div>
+    <p class="foot" id="ibMsg" style="margin:0" aria-live="polite"></p>
+  </div>
+  <fieldset><legend><span>1</span>기본 정보</legend>
+    <div class="g">
+      <label>이름<input type="text" id="name" value="회원 A"></label>
+      <label>성별<select id="sex"><option value="m">남성</option><option value="f">여성</option></select></label>
+      <label>나이<input type="number" id="age" value="34" min="14" max="95"></label>
+      <label>키 (cm)<input type="number" id="ht" value="175" step="0.1"></label>
+      <label>체중 (kg)<input type="number" id="wt" value="82" step="0.1"></label>
+      <label>체지방률 % (선택)<input type="number" id="bf" value="24" step="0.1"></label>
+      <label>운동 경력<select id="exp"><option value="0">입문 (1년 미만)</option><option value="1" selected>초급 (1–2년)</option><option value="2">중급 (2–5년)</option><option value="3">상급 (5년+)</option></select></label>
+      <label>운동 목적<select id="goal"><option value="cut" selected>체중·체지방 감량</option><option value="recomp">체지방↓ + 근육 유지/증가</option><option value="bulk">근비대 (린벌크)</option><option value="gain">체중 증가 (저체중·하드게이너)</option><option value="maintain">유지·건강</option><option value="rehab">재활·통증 관리</option></select></label>
+    </div>
+    <p class="hint">체지방률을 넣으면 제지방량 기반(Katch-McArdle) 기초대사량을, 비우면 Mifflin-St Jeor 공식을 씁니다.</p>
+  </fieldset>
+
+  <fieldset><legend><span>2</span>질환 · 결핍 의심 · 특이사항</legend>
+    <div class="chk" id="health"></div>
+    <p class="sublg">다이어트 주사 (GLP-1 계열)</p>
+    <div class="g">
+      <label>주사제<select id="glp"><option value="">사용 안 함</option><option value="sema">위고비 (세마글루타이드)</option><option value="tirz">마운자로 (터제파타이드)</option><option value="lira">삭센다 (리라글루타이드)</option><option value="reta">레타트루타이드 (임상시험 약 · 미허가)</option></select></label>
+      <label>사용 단계<select id="glpPh"><option value="w0">시작 주 (0–3주, 최저 용량)</option><option value="w4">4주 · 1차 증량 (4–7주)</option><option value="w8">8주 · 2차 증량 (8–11주)</option><option value="maint">12주 이후 · 최대·유지 용량</option><option value="stop">중단 후 3개월 이내</option></select></label>
+    </div>
+    <div class="chk" style="margin-top:6px"><label><input type="checkbox" id="glpUp">이번 주 용량을 올렸거나 투여 후 1–3일 (메스꺼움 심한 시기)</label></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button type="button" class="pri" id="rxGo">AI식단 설정하기</button><button type="button" id="rxUndo" hidden>설정 전으로 되돌리기</button></div>
+    <p class="hint" id="rxMsg" aria-live="polite">주사제·단계·복용 약을 고른 뒤 누르면 칼로리·단백질·끼니 수·탄수화물 배치를 약물 규칙대로 다시 잡고 메뉴를 새로 짭니다.</p>
+    <p class="sublg">먹는 다이어트 약</p>
+    <div class="chk" id="dmeds"></div>
+    <p class="sublg">그 밖에 복용 중인 약</p>
+    <div class="chk" id="omeds"></div>
+    <p class="hint">약 종류·용량 변경은 처방 의사의 영역입니다. 여기서는 약에 맞춰 식단 수치와 주의사항만 조정합니다.</p>
+  </fieldset>
+
+  <fieldset><legend><span>3</span>직업군 · 생활 시간</legend>
+    <div class="g">
+      <label>직업군<select id="job">
+        <option value="office" selected>사무직 (앉아서 근무)</option><option value="student">학생</option>
+        <option value="service">서비스·판매 (서서 근무)</option><option value="self">자영업·프리랜서 (불규칙)</option>
+        <option value="shift">교대 근무</option><option value="night">야간 고정 근무</option>
+        <option value="labor">현장·육체 노동</option></select></label>
+      <label>기상 시각<input type="time" id="wake" value="07:00"></label>
+      <label>취침 시각<input type="time" id="sleep" value="00:00"></label>
+      <label>운동 시작 시각<input type="time" id="wtime" value="19:30"></label>
+      <label>하루 식사 횟수<select id="mealN"><option value="">자동 (칼로리·목적 기준)</option><option value="2">2끼</option><option value="3">3끼</option><option value="4">4끼</option><option value="5">5끼</option><option value="6">6끼</option><option value="7">7끼</option></select></label>
+    </div>
+    <p class="hint">식사 횟수를 정하면 운동 전·후 끼니까지 포함한 하루 총 끼니 수로 맞춥니다(운동 전·후는 기존 끼니 중 가까운 것을 옮겨 씁니다). 교대 근무자는 이번 주 근무 패턴의 기상·취침 시각을 넣으세요. 근무조가 바뀌면 다시 계산합니다.</p>
+  </fieldset>
+
+  <fieldset><legend><span>4</span>목표 체중 · 기간</legend>
+    <div class="g">
+      <label>목표 체중 (kg)<input type="number" id="tw" value="75" step="0.1"></label>
+      <label>남은 기간 (주)<input type="number" id="weeks" value="14" min="1"></label>
+    </div>
+    <p class="hint">비워두면 목적별 권장 속도로 계산합니다. 유지·재활은 체중 목표가 없어도 됩니다.</p>
+  </fieldset>
+
+  <fieldset><legend><span>5</span>운동량</legend>
+    <div class="g">
+      <label>웨이트 주당 횟수<input type="number" id="rtN" value="3" min="0" max="14"></label>
+      <label>웨이트 회당 분<input type="number" id="rtMin" value="60" min="0"></label>
+      <label>웨이트 강도<select id="rtI"><option value="3.5">가벼움 (재활·머신 위주)</option><option value="5" selected>보통</option><option value="6">높음 (고중량·짧은 휴식)</option></select></label>
+      <label>유산소 주당 횟수<input type="number" id="caN" value="2" min="0" max="14"></label>
+      <label>유산소 회당 분<input type="number" id="caMin" value="30" min="0"></label>
+      <label>유산소 종류<select id="caI"><option value="3.5">빠르게 걷기</option><option value="5">경사 걷기·가벼운 사이클</option><option value="7" selected>러닝·중강도 사이클</option><option value="9">인터벌·고강도</option></select></label>
+      <label>하루 평균 걸음 (선택)<input type="number" id="steps" placeholder="예: 8000" step="500"></label>
+    </div>
+    <p class="hint">운동 칼로리 = (MET − 1) × 체중 × 시간, 주간 합계를 7일로 나눠 하루 평균에 더합니다. 걸음 수를 넣으면 직업 계수 대신 걸음 기반으로 생활활동량을 보정합니다.</p>
+  </fieldset>
+</form>
+
+<aside class="slip" aria-live="polite">
+  <h2 id="slipName">식단 요약</h2>
+  <div class="big"><b class="num" id="kcal">0</b><span>kcal / 일</span></div>
+  <p class="sub" id="rateLine"></p>
+  <div class="stackbar" id="ebar"></div>
+  <div class="legend" id="elegend"></div>
+  <div class="macros" id="macros"></div>
+  <div class="kv" id="kv"></div>
+  <ul class="warns" id="warns"></ul>
+  <ul class="warns fb" id="rxAdj" hidden></ul>
+</aside>
+
+<section class="full">
+  <h3 id="schedH">식사 시간표 · 추천 메뉴</h3>
+  <div class="ctl">
+    <label>제외할 음식 (쉼표로 구분)<input type="text" id="excl" placeholder="예: 연어, 우유, 땅콩"></label>
+    <button type="button" class="pri" id="reroll">다른 메뉴로 추천</button>
+  </div>
+  <div class="ctl">
+    <label style="flex:0 1 220px">소고기 원산지<select id="orgBeef" class="org"><option value="US">수입 1 · 미국산</option><option value="AU">수입 2 · 호주산</option><option value="KR">국산 (한우 1등급)</option></select></label>
+    <label style="flex:0 1 220px">돼지고기 원산지<select id="orgPork" class="org"><option value="KR">국산</option><option value="US">수입 1 · 미국산</option></select></label>
+  </div>
+  <div class="ai" id="aiBox" hidden>
+    <label for="aiQ"><b>AI로 식단 고치기</b> <span class="foot">말로 적으면 음식을 고르고, 양은 끼니 목표에 맞춰 자동으로 계산합니다</span></label>
+    <textarea id="aiQ" rows="3" placeholder="예: 소와 돼지로 단백질과 지방을 채우고 쌀밥으로 탄수를 충족해줘! 손이 덜 가게 최대한 간단하게!"></textarea>
+    <div class="row"><select id="aiMeal"><option value="all">모든 끼니</option></select><button type="button" class="pri" id="aiGo">AI로 적용</button><button type="button" id="aiUndo" hidden>방금 변경 되돌리기</button></div>
+    <p class="foot" id="aiMsg" style="margin:0" aria-live="polite"></p>
+  </div>
+  <div class="chk" style="margin-bottom:8px"><label><input type="checkbox" id="autoOff">자동 추천 끄기 (직접 넣은 음식만 표시)</label><label><input type="checkbox" id="p50" checked>고기·생선은 50g 단위로 (50·100·150g)</label></div>
+  <ul class="sched" id="sched"></ul>
+  <p class="suppsum" id="suppSum" hidden></p>
+  <div class="ctl slotbar"><b style="flex:1 1 100%;font-size:15px">+ 시간대 추가 <span class="foot" style="font-weight:400">시간과 종류를 고르고 버튼을 누르면 시간표에 들어갑니다</span></b><label style="flex:0 1 160px">추가할 시간<input type="time" id="slotT"></label><label style="flex:0 1 200px">종류<select id="slotK"><option value="meal">식사</option><option value="snack">간식</option><option value="pre">운동 전</option><option value="post">운동 후</option></select></label><button type="button" class="pri" id="slotAddBtn">+ 시간대 추가</button><button type="button" id="slotReset" hidden>시간표 자동 계산으로 되돌리기</button></div>
+  <p class="foot" id="slotNote" hidden style="margin:0 0 8px">시간표를 직접 편집 중입니다. 기상·취침·운동 시각이나 하루 식사 횟수를 바꿔도 시간대는 그대로이고, 하루 단·탄·지는 지금 시간대에 나눠 다시 계산됩니다.</p>
+  <p class="foot">음식을 끌어다 다른 끼니에 놓으면 그 끼니로 옮겨집니다(휴대폰은 음식 이름을 눌러 "넣을 시간대"를 바꾸면 됩니다). 끼니 시간(예: 09:45)을 누르면 직접 바꿀 수 있고, 바꾼 시간은 빨간색으로 표시됩니다. 시간대는 시간 아래 "× 시간대 삭제"와 시간표 아래 "+ 시간대 추가"로 빼고 넣을 수 있습니다. 추천된 음식 옆 ×를 누르면 그 음식만 빠지고, 그 끼니는 "직접 구성"으로 고정돼 다른 음식이 자동으로 채워지지 않습니다. 빈 자리는 "+ 음식 넣기"로 바꿔 넣고, 다시 자동으로 돌리려면 "자동 추천으로 되돌리기"를 누르세요. 무게는 표시된 상태(생·익힌) 기준입니다. 채식·유당불내증·고혈압·당뇨 체크와 제외 음식이 메뉴에 반영됩니다. 영양값은 식약처 DB(124개)·USDA(소고기 부위 5개·다짐육 6개)·추정치(72개)가 섞여 있어 제품마다 차이가 있습니다.</p>
+  <ul class="notes" id="jobNotes" style="margin-top:12px"></ul>
+</section>
+
+<section class="full" id="plBox">
+  <h3>주차별 식단 기록 <span class="foot" id="plWho" style="font-weight:400"></span></h3>
+  <div class="ctl"><label style="flex:0 1 120px">주차<input type="number" id="plWk" min="1" data-auto="1"></label><label>메모 (선택)<input type="text" id="plMemo" maxlength="200" placeholder="예: 4주차 증량, 저녁 회식 많음"></label><button type="button" class="pri" id="plSave">이번 식단 저장</button><button type="button" id="plUndo" hidden>열기 전으로 되돌리기</button></div>
+  <ul class="pls" id="plList"></ul>
+  <div class="ctl" id="mvRow"><label style="flex:0 1 220px">다른 선수에게 복사<select id="mvTo"></select></label><button type="button" id="mvGo">지금 식단·기록을 이 선수로 복사</button><button type="button" id="rsGo" hidden></button></div>
+  <p class="foot">지금 화면의 회원 정보·약물·시간표·메뉴를 통째로 저장합니다. 같은 주차로 다시 저장하면 덮어씁니다. "이 식단 열기"를 누르면 그 주 식단이 화면에 그대로 다시 열리고, "열기 전으로 되돌리기"로 돌아올 수 있습니다.</p>
+</section>
+
+<section class="full">
+  <h3>다이어트 식품 목록</h3>
+  <div class="ctl">
+    <label>식품 검색<input type="text" id="fq" placeholder="예: 닭, 밥, 요거트"></label>
+    <label style="flex:0 1 220px">분류<select id="fcat"><option value="">전체</option></select></label>
+  </div>
+  <p class="foot" id="fcount"></p>
+  <div class="tbl scroll"><table><thead><tr><th>식품</th><th>분류</th><th style="text-align:right">kcal</th><th style="text-align:right">단백질</th><th style="text-align:right">탄수</th><th style="text-align:right">지방</th><th>1회 기준</th><th>특징</th><th>식단에 · 수정</th></tr></thead><tbody id="ftb"></tbody></table></div>
+  <p class="foot">"USDA" 표시는 수입육 기준으로 미국 농무부 FoodData Central(SR Legacy, 지방 손질한 살코기·생것) 값이고, "식약처 DB" 표시는 전국통합식품영양성분정보(원재료성 식품, 2024-11 기준)·가공식품 품목별 영양성분DB(2024-07)에서 식품코드로 가져온 값이고(마우스를 올리면 식품코드), "추정치"는 DB에 같은 식품이 없어 대표값으로 둔 값입니다. "넣기"를 누르면 시간대와 양을 골라 식단에 고정할 수 있습니다. 고정한 음식을 빼고 남은 영양소만큼 자동 추천이 나머지를 채웁니다. 100g(음료는 100ml)당 값. 흐리게 보이는 행은 현재 회원 조건으로 메뉴 추천에서 빠지는 식품입니다.</p>
+</section>
+
+<section class="full">
+  <h3>영양제 · 보조제 권장</h3>
+  <table class="stack"><thead><tr><th>품목</th><th>용량 · 시점</th><th>이유</th><th>근거</th></tr></thead><tbody id="supp"></tbody></table>
+  <p class="foot">근거 등급 A: 메타분석·학회 성명 일관 / B: 근거 있으나 제한적 / C: 예비 근거. 질환이 있는 회원의 보충제는 담당 의사·약사 확인이 먼저입니다. 트레이너는 진단하거나 의약품을 처방할 수 없으며, 이 표는 상담용 권장안입니다.</p>
+</section>
+
+<section class="full">
+  <h3>회원에게 보낼 카톡 문구</h3>
+  <p id="kakaoWarn" class="kwarn" hidden></p>
+  <p class="foot" id="kakaoState" style="margin:0 0 6px">아래 문구를 직접 고칠 수 있습니다. 고치지 않으면 식단이 바뀔 때마다 자동으로 다시 만들어집니다.</p>
+  <textarea id="kakao"></textarea>
+  <p><button class="pri" id="copyBtn" type="button">문구 복사</button> <button type="button" id="kakaoReset" hidden>자동 문구로 다시 만들기</button> <span id="copyMsg" class="foot"></span></p>
+</section>
+
+<section class="full">
+  <details><summary>계산 기준과 참고 문헌</summary>
+  <ul class="refs">
+    <li>기초대사량: Mifflin-St Jeor (1990), 체지방률 입력 시 Katch-McArdle (370 + 21.6 × 제지방량).</li>
+    <li>운동 에너지: 2024 Adult Compendium of Physical Activities (Herrmann 외) MET 값, 순소모 = (MET−1)×kg×h.</li>
+    <li>체중 1kg 변화의 칼로리: 고정값 7,700kcal 대신 체지방량에 따라 계산 — 지방 9,440kcal/kg, 제지방 1,816kcal/kg, 빠지는 제지방 비율 = 10.4 ÷ (10.4 + 체지방량kg) (Hall 2008, Int J Obes; Forbes 곡선). 체지방률을 모르면 Deurenberg 1991 공식으로 추정. 체중이 변하면 기초대사·활동 소비도 다시 계산해 주 단위로 누적(Hall·Chow 2013의 '정적 계산' 비판 반영). 적응성 열생성(대사 적응)은 반영하지 않아 실제는 더 느릴 수 있음.</li>
+    <li>감량 속도: 체지방이 많을수록 결손을 크게, 마른 사람은 느리게 — ISSN 식단·체성분 성명 (Aragon 외, 2017); 내추럴 보디빌더 주당 0.5–1% (Helms 외, 2014).</li>
+    <li>단백질: ISSN 체중 감량 식단 성명 (Aragon 외, 2026, JISSN 23(1)) — 일반 1.2–1.6, 근력운동 1.6–2.2, 마른 근력운동자 결손기 1.9–3.2 g/kg, 비만은 목표·이상 체중 기준, 하루 3회 이상 분배.</li>
+    <li>근비대(린벌크): 칼로리 잉여 약 10–20%, 입문·중급 주당 체중의 0.25–0.5%, 상급은 더 보수적으로 — Iraki, Fitschen, Espinar, Helms (2019) Sports 7:154. 단백질 1.6–2.2 g/kg, 끼니당 0.40–0.55 g/kg, 3–6끼.</li>
+    <li>잉여 크기: 훈련자에게 5% 대 15% 잉여를 8주 비교했을 때 근육 두께 차이는 뚜렷하지 않고 큰 잉여는 주로 체지방 증가 속도를 높임 — Helms 외 (2023) Sports Med Open 9:102. 그래서 린벌크는 유지 칼로리의 5–15% 범위로 제한.</li>
+    <li>체중 증가(저체중·하드게이너): 비훈련자는 큰 잉여에서도 제지방 비율이 높게 늘 수 있다는 근거(Iraki 2019 리뷰 내 인용)를 바탕으로 잉여 10–20%, 주당 0.5%(BMI 18.5 미만은 최대 0.75%·0.5kg) 상한. 2주 평균 체중으로 ±150–200kcal 조정하는 방식은 Iraki 2019의 '주간 평균 체중 기반 조정' 권고와 코칭 현장 관행을 따름.</li>
+    <li>끼니당 단백질 ≥0.4 g/kg, 3–4회 이상 (Schoenfeld & Aragon, 2018).</li>
+    <li>비타민 D: 내분비학회 2024 가이드라인 — 75세 미만 건강한 성인의 경험적 고용량 보충과 일상적 혈중 검사는 권하지 않음, 75세 이상·임신·전당뇨는 경험적 보충 고려.</li>
+    <li>크레아틴: ISSN 성명 (Kreider 외, 2017) 하루 3–5 g. 카페인 3–6 mg/kg (ISSN, Guest 외 2021).</li>
+    <li>교대·야간 근무: 야간(00–06시) 대량 섭취는 혈당·지질 반응이 불리 — 시간영양학 리뷰 (Chellappa 외, 2021; Science Advances).</li>
+    <li>GLP-1 계열: ACLM·ASN·OMA·TOS 공동 권고 (Mozaffarian 외, 2025, Am J Clin Nutr 122:344) — 단백질 1.2–1.6 g/kg(조정 체중) 또는 하루 80–120g, 근력운동, 미량영양소 결핍 예방, 소화기 부작용 관리.</li>
+    <li>레타트루타이드(GIP·GLP-1·글루카곤 삼중 작용제): TRIUMPH-1 3상(NCT05929066, 80주, 4·9·12mg, 릴리 2026 발표), TRIUMPH-2·3(80주 20.8%·22.6%), 2상 Jastreboff 외 (2023) N Engl J Med 389:514 — 이상감각 약 7%, 용량 의존 심박 상승(24주 정점). 체성분 하위연구 Coskun 외 (2025) Lancet Diabetes Endocrinol 13:674. 2026-12 기준 미허가. 단백질 1.6 g/kg 하한은 큰 감량 폭에 맞춘 코칭 기준(가이드라인 수치 아님).</li>
+    <li>GLP-1 제지방 손실: 인크레틴 치료 시 빠진 체중의 25–39%가 제지방 (Diabetes Obes Metab, 2026 메타분석). 터제파타이드·세마글루타이드의 자유 식사 섭취량 감소 (Heise 외, 2023, Diabetes Care).</li>
+    <li>오르리스타트(지방 30% 이하·지용성 비타민), 콘트라브(고지방 식사와 복용 금지), 큐시미아(신장결석): 각 제품 허가 설명서. 메트포르민 B12, SGLT2 억제제 저탄수 주의: 미국당뇨병학회 진료지침.</li>
+    <li>소고기 5개 부위(우둔=top round, 홍두깨=eye of round, 사태=shank, 안심=tenderloin, 채끝=top loin)는 다이어트용 수입육 기준으로 USDA FoodData Central SR Legacy 값(살코기, 생것)을 사용.</li>
+    <li>다짐육(소 90·85·80%, 돼지 96·84%·일반)은 USDA SR Legacy 생것 값. 국내 다짐육은 살코기 비율 표시가 거의 없어, 표시가 없으면 80–85% 기준으로 잡는 것이 안전하고 부위 지정(우둔·뒷다리 다짐) 구매를 권합니다.</li>
+    <li>신장 질환 단백질: 투석 전 0.8 g/kg (KDIGO 2024), 투석 중 1.0–1.2 g/kg (KDOQI 2020). 65세 이상: PROT-AGE (2013) 건강 1.0–1.2, 운동 ≥1.2, 질환 1.2–1.5 g/kg. 이상지질혈증 오메가-3: 중성지방 치료 용량은 처방용 4g/일 (Skulas-Ray 2019, AHA 과학 자문).</li>
+    <li>식품 영양값: 124개는 식약처 전국통합식품영양성분정보(원재료성 식품 표준데이터, 데이터생성 2024-11)와 가공식품 품목별 영양성분DB(2024-07, 720건)에서 식품코드로 매칭, 71개는 DB에 해당 식품이 없어 대표값 추정치(편의점·보충제·두부면·낫토 등).</li>
+    <li>재활 콜라겐 + 비타민 C 운동 전 섭취: Shaw 외 (2017) — 예비 근거.</li>
+  </ul></details>
+  <p class="foot">브라우저에 저장된 회원 정보는 이 기기·이 브라우저에만 남습니다.</p>
+</section>
+</main>
+<main id="page2" hidden>
+<section class="full"><h3><span id="p2Name"></span> 회원 기록</h3><p class="foot" style="margin:0">1페이지의 회원 이름 기준으로 이 브라우저에 저장됩니다. 다른 회원 기록은 1페이지에서 그 회원을 불러온 뒤 이 탭을 여세요.</p></section>
+<section class="full"><h3>인바디 추이</h3>
+  <div class="ai" id="p2Paste" hidden><b>인바디 사진 붙여넣기 <span class="foot" style="font-weight:400">결과지 사진을 복사한 뒤 이 페이지 아무 곳에서나 Ctrl+V 하면 바로 기록에 들어갑니다. 과거 기록이 함께 있는 결과지는 날짜별로 모두 넣습니다.</span></b>
+   <div class="row" style="align-items:center"><textarea id="p2Pz" rows="1" style="min-height:44px;flex:1 1 220px;width:auto" placeholder="휴대폰은 여기를 길게 눌러 붙여넣기" aria-label="인바디 사진 붙여넣기"></textarea><input type="file" id="p2F" accept="image/*,application/pdf,.pdf" multiple aria-label="인바디 사진 파일 선택"></div>
+   <p class="foot" id="p2Msg" style="margin:0" aria-live="polite"></p></div>
+  <div class="ibcharts" id="ibCharts"></div>
+  <ul class="warns fb" id="ibFb"></ul>
+  <p class="sublg">인바디 기록 추가 <span class="foot" style="font-weight:400">같은 날짜를 다시 넣으면 그 날 기록을 바꿉니다. 1페이지 "인바디 자동 입력" 후 "2페이지 인바디 기록에 추가"로도 넣을 수 있습니다.</span></p>
+  <div class="ctl ibform"><label>측정일<input type="date" id="ibd_d"></label><label>체중 kg<input type="number" id="ibd_wt" step="0.1"></label><label>골격근량 kg<input type="number" id="ibd_smm" step="0.1"></label><label>체지방량 kg<input type="number" id="ibd_fm" step="0.1"></label><label>체지방률 %<input type="number" id="ibd_pbf" step="0.1"></label><label>내장지방 레벨<input type="number" id="ibd_vfl" step="1"></label><label>기초대사량 kcal<input type="number" id="ibd_bmr" step="1"></label><label style="flex:2 1 200px">메모<input type="text" id="ibd_note" placeholder="예: 아침 공복 측정"></label><button type="button" class="pri" id="ibAdd">기록 추가</button></div>
+  <div class="tbl"><table class="stack"><thead><tr><th>측정일</th><th>체중</th><th>골격근량</th><th>체지방량</th><th>체지방률</th><th>내장지방</th><th>기초대사량</th><th>메모</th><th></th></tr></thead><tbody id="ibTb"></tbody></table></div>
+</section>
+<section class="full"><h3>식단 체크</h3>
+  <div class="ctl"><button type="button" id="chkPrev">‹ 전날</button><label style="flex:0 1 180px">날짜<input type="date" id="chkD"></label><button type="button" id="chkNext">다음날 ›</button><button type="button" id="chkAll">모두 잘 먹음</button><b id="chkScore" style="align-self:center"></b></div>
+  <ul class="sched chk2" id="chkList"></ul>
+  <label style="margin-top:10px">이날 메모<textarea id="chkNote" style="min-height:70px" placeholder="예: 점심 회식으로 밥 2공기, 운동 후 쉐이크 못 먹음"></textarea></label>
+  <p class="sublg">최근 14일 이행률 <span class="foot" style="font-weight:400">칸을 누르면 그 날짜로 이동 · 잘 먹음 100%, 일부 50%, 못 먹음 0%</span></p>
+  <div class="strip" id="chkStrip"></div><p class="foot" id="chkAvg"></p>
+  <p class="foot">체크는 그날의 "시간 + 끼니 이름" 기준으로 저장됩니다. 지나간 날을 볼 때도 현재 시간표가 보이니, 시간표를 바꾼 뒤에는 예전 체크가 빈 칸으로 보일 수 있습니다(이행률은 저장된 값으로 계산).</p>
+</section>
+</main>
+<div class="sheet" id="sheet" hidden role="dialog" aria-label="식단에 음식 넣기"><div class="in">
+  <div><b id="shName" style="font-size:18px"></b> <span class="foot" id="shPer"></span></div>
+  <div class="g"><label>넣을 시간대<select id="shMeal"></select></label><label>양 (g)<input type="number" id="shG" min="1" step="5"></label></div>
+  <p class="foot" id="shInfo" style="margin:0"></p>
+  <div class="row"><button type="button" class="pri" id="shAdd">이 시간대에 넣기</button><button type="button" id="shX">취소</button></div>
+</div></div>
+<div class="sheet" id="esheet" hidden role="dialog" aria-label="식품 영양값 수정"><div class="in">
+  <div><b id="eName" style="font-size:18px"></b> <span class="foot">100g(음료는 100ml)당 값</span></div>
+  <div class="g4"><label>단백질 (g)<input type="number" id="eP" min="0" step="0.1"></label><label>탄수화물 (g)<input type="number" id="eC" min="0" step="0.1"></label><label>지방 (g)<input type="number" id="eF" min="0" step="0.1"></label><label>열량 (kcal)<input type="number" id="eK" min="0" step="1"></label></div>
+  <div class="g4"><label>1회 기준 이름<input type="text" id="eUN" placeholder="예: 1스쿱, 1개, 1공기"></label><label>1회 기준 양 (g)<input type="number" id="eUG" min="0" step="1"></label></div>
+  <p class="foot" id="eInfo" style="margin:0">단·탄·지를 바꾸면 열량은 4·4·9kcal로 자동 계산됩니다(직접 고쳐도 됩니다). 1회 기준을 비우면 개수 표시가 사라집니다.</p>
+  <div class="row"><button type="button" class="pri" id="eOk">확인</button><button type="button" id="eReset">기본값으로</button><button type="button" id="eX">취소</button></div>
+</div></div>
+<div class="sheet" id="ssheet" hidden role="dialog" aria-label="영양제 넣기"><div class="in">
+  <div><b style="font-size:18px">영양제 · 보충제 넣기</b> <span class="foot">칼로리·단탄지 계산에는 들어가지 않습니다</span></div>
+  <div class="g"><label>넣을 시간대<select id="sMeal"></select></label><label>이름<input type="text" id="sName" list="suppList" maxlength="30" placeholder="예: 나트륨, 칼륨, 마그네슘"></label><label>양<input type="number" id="sAmt" min="0" step="any" inputmode="decimal" placeholder="예: 500"></label><label>단위<select id="sUnit"><option>mg</option><option>g</option><option>µg</option><option>IU</option><option>정</option><option>캡슐</option><option>포</option><option>스쿱</option><option>ml</option></select></label></div>
+  <datalist id="suppList"><option value="나트륨"><option value="칼륨"><option value="마그네슘"><option value="칼슘"><option value="전해질 파우더"><option value="종합비타민"><option value="비타민 D"><option value="비타민 C"><option value="비타민 B 복합"><option value="오메가-3"><option value="크레아틴"><option value="아연"><option value="철분"><option value="유산균"><option value="글루타민"><option value="타우린"><option value="소금"><option value="히말라야 소금"></datalist>
+  <div class="row" id="sQuick"></div>
+  <p class="foot" style="margin:0">용량은 담당 의료진·트레이너가 정한 대로 직접 입력하세요. 신장 질환이나 혈압약·이뇨제를 쓰는 회원의 칼륨·나트륨은 의사 확인이 먼저입니다.</p>
+  <div class="row"><button type="button" class="pri" id="sAdd">이 시간대에 넣기</button><button type="button" id="sX">취소</button></div>
+</div></div>
+<div class="sheet" id="tsheet" hidden role="dialog" aria-label="끼니 시간 바꾸기"><div class="in">
+  <div><b id="tName" style="font-size:18px"></b> <span class="foot">끼니 시간 바꾸기</span></div>
+  <div class="g"><label>새 시간<input type="time" id="tIn"></label></div>
+  <p class="foot" id="tInfo" style="margin:0"></p>
+  <div class="row"><button type="button" class="pri" id="tOk">확인</button><button type="button" id="tX">취소</button></div>
+</div></div>
+<div class="gapbox" id="gapBox" aria-live="polite"><div class="gh"><b>하루 목표까지</b><button type="button" class="gx" id="gapMin" aria-label="접기·펼치기">–</button></div><div id="gapBody"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const P50=()=>{const e=document.getElementById('p50');return !e||e.checked};
+const isMeat=f=>f&&f.role==='P'&&f.c<=1;
+const r50=g=>Math.max(50,Math.round(g/50)*50);
+let ATH=null,DEF=null,persistT=null;
+const RESCUE=(()=>{try{let r=localStorage.getItem('dietrx_rescue');if(!r){r=localStorage.getItem('dietrx_last');if(r)localStorage.setItem('dietrx_rescue',r)}return r?JSON.parse(r):null}catch(e){return null}})();
+function persist(){if(!ATH)return;clearTimeout(persistT);persistT=setTimeout(()=>{try{parent.dietSave(ATH.id,{snap:snap(),menu:lastSched.map((x,i)=>`${x.time} ${x.name} → ${((lastMenus[i]&&lastMenus[i].it)||[]).map(([f,g])=>f.n+' '+g+'g').join(' + ')||'자유 구성'}`+((supp[i]||[]).length?` · 영양제 ${supp[i].map(suppTxt).join(', ')}`:''))})}catch(e){}},400)}
+const HEALTH=[
+ ['h_htn','고혈압'],['h_dm','당뇨·전당뇨'],['h_lipid','이상지질혈증 (고TG·고LDL)'],['h_ckd','신장 질환 (투석 전)'],['h_dial','신장 질환 · 투석 중'],
+ ['h_liver','간 질환·지방간'],['h_thy','갑상선 기능 저하 (약 복용)'],['h_bone','골다공증·골감소'],['h_joint','관절·건 손상 / 재활 중'],
+ ['h_anemia','빈혈·철 결핍 의심'],['h_sleep','수면 부족·높은 스트레스'],['h_veg','채식 (비건·락토오보)'],['h_lact','유당불내증'],
+ ['h_gi','위장 장애 (역류·과민성장)'],['h_indoor','햇빛 노출 적음·실내 생활'],['h_anticoag','항응고제 복용 (와파린 등)'],['h_preg','임신·수유 중']];
+const MEDS1=[['m_phen','펜터민 계열 (디에타민·푸리민 등)'],['m_qsy','큐시미아 (펜터민+토피라메이트)'],['m_con','콘트라브 (날트렉손+부프로피온)'],['m_orl','제니칼·올리엣 (오르리스타트)']];
+const MEDS2=[['m_met','메트포르민 (다이아벡스 등)'],['m_sglt','SGLT2 억제제 (포시가·자디앙 등)'],['m_ins','인슐린·설포닐우레아'],['m_diu','이뇨제 (혈압약 일부)'],['m_ster','스테로이드 장기 복용'],['m_ppi','위산억제제 장기 복용 (PPI)'],['m_ssri','항우울제·항정신병약']];
+const ALLM=[...MEDS1,...MEDS2];
+const GLPN={sema:'위고비',tirz:'마운자로',lira:'삭센다',reta:'레타트루타이드'},GLPP={w0:'시작 주',w4:'4주 1차 증량',w8:'8주 2차 증량',maint:'12주+ 유지 용량',stop:'중단 후',titr:'증량기'};
+// 주사제·단계별 식단 규칙: k=유지 칼로리 대비 범위, pk=단백질 g/kg, mn=하루 끼니 수 범위, fat=지방 비율 상한
+function glpRule(d,rt){const dr=d.glp,ph=['w0','w4','w8','maint'].includes(d.glpPh)?d.glpPh:'w4',up=!!d.glpUp;
+ const str={lira:1,sema:2,tirz:3,reta:3}[dr]||2;
+ let k={w0:[0.80,0.90],w4:[0.70,0.80],w8:[0.70,0.80],maint:[0.75,0.85]}[ph].slice();if(str===1&&ph!=='w0')k=[0.70,0.85];
+ const PT={w0:[1.2,1.4],w4:[1.4,1.6],w8:[1.6,2.0],maint:[1.6,1.8]}[ph];let pk=PT[rt?1:0];
+ if(str===1)pk=Math.max(1.2,pk-0.2);if(dr==='reta'&&ph!=='w0')pk=Math.max(pk,1.6);
+ let mn={w0:[5,6],w4:up?[5,6]:[4,5],w8:up?[5,6]:[4,5],maint:up?[5,5]:[4,4]}[ph];if(up&&ph==='w0')mn=[5,6];if(str===1)mn=up?[4,5]:[4,4];
+ const fat=ph==='w0'||up?0.22:0.25;
+ return{k,pk,mn,fat,str,ph,up,label:GLPP[ph]}}
+function rxPromptRules(d){if(!d.glp||d.glpPh==='stop')return '';const ph=d.glpPh;
+ return `\n\n[주사제 반영 규칙] 회원이 ${GLPN[d.glp]}(${GLPP[ph]||ph}${d.glpUp?', 증량 주':''})를 사용 중입니다.\n- 부피가 작고 소화가 쉬운 단백질(그릭요거트, 달걀, 두부, 흰살생선, 닭가슴살, 단백질 음료)을 우선하고, 튀김·고지방 부위·기름 많은 음식은 피하세요.\n- ${ph==='w0'||d.glpUp?'메스꺼움이 심한 시기라 쉐이크·연두부·요거트처럼 마시거나 부드러운 형태를 적극 쓰세요.':'일반 식사 형태를 늘려도 됩니다.'}\n- 탄수화물은 운동 전후 끼니에 몰고, 나머지 끼니는 단백질+채소 위주로.\n- 한 끼 음식 가짓수는 2~3가지로 양이 적게 보이게 구성하세요.`}
+$('dmeds').innerHTML=MEDS1.map(([id,t])=>`<label><input type="checkbox" id="${id}">${t}</label>`).join('');
+$('omeds').innerHTML=MEDS2.map(([id,t])=>`<label><input type="checkbox" id="${id}">${t}</label>`).join('');
+$('health').innerHTML=HEALTH.map(([id,t])=>`<label><input type="checkbox" id="${id}">${t}</label>`).join('');
+
+const v=id=>{const e=$(id);if(!e)return null;if(e.type==='checkbox')return e.checked;if(e.type==='number'){const n=parseFloat(e.value);return isNaN(n)?null:n}return e.value};
+const hm=s=>{if(!s)return null;const[a,b]=s.split(':').map(Number);return a+b/60};
+const clock=h=>{h=((h%24)+24)%24;const H=Math.floor(h),M=Math.round((h-H)*60/5)*5;return String(M===60?H+1:H).padStart(2,'0')+':'+String(M===60?0:M).padStart(2,'0')};
+const r=(x,s=1)=>Math.round(x/s)*s;
+const fmt=x=>r(x).toLocaleString('ko-KR');
+const JOB={office:[1.2,'사무직'],student:[1.3,'학생'],service:[1.4,'서비스·판매직'],self:[1.35,'자영업·프리랜서'],shift:[1.35,'교대 근무'],night:[1.3,'야간 근무'],labor:[1.6,'현장·육체 노동']};
+const GOAL={cut:'감량',recomp:'체지방 감소 + 근육 유지',bulk:'근비대 (린벌크)',gain:'체중 증가',maintain:'유지·건강',rehab:'재활'};
+const BULK_WK=[0.5,0.4,0.35,0.25];
+
+const CATS=['육류','해산물','달걀·유제품','콩·식물성','곡류·밥','감자·고구마·떡','과일','채소','견과·오일','편의점·간편식','보충제·음료'];
+const TAGN={gi:'빠른 탄수',sn:'간식용',c:'편의점',na:'나트륨 높음',k:'비타민K 많음',d:'유제품',lf:'유당 적음'};
+const FOODS=`닭가슴살(생)|0|106|23|0|1|P|||R209-008000501-0000
+닭가슴살(삶은)|0|127|28.1|0|0.9|P|||R209-008000546-0000
+훈제 닭가슴살|0|120|24|1.5|1.8|P|c|1팩:100|
+닭안심(생)|0|105|23|0|1|P|||
+닭다리살 껍질 제거(생)|0|120|19|0|4.5|P|||
+닭가슴살 소시지|0|120|15|6|4|P|c,sn|1개:70|
+냉동 닭가슴살 큐브|0|130|23|3|2.5|P|c|1팩:100|
+소고기 우둔(생)|0|123|23.7|0|2.4|P|||USDA SR Legacy: Beef, round, top round, lean only, trimmed to 0" fat, select, raw
+소고기 홍두깨(생)|0|120|23.3|0|3|P|||USDA SR Legacy: Beef, round, eye of round steak, lean and fat, trimmed to 0" fat, select, raw
+소고기 사태(생)|0|128|21.8|0|3.9|P|||USDA SR Legacy FDC 169441: Beef, shank crosscuts, lean only, trimmed to 1/4" fat, choice, raw
+소고기 안심(생)|0|135|22.2|0|5.1|P|||USDA SR Legacy FDC 171769: Beef, loin, tenderloin steak, lean only, trimmed to 0" fat, select, raw
+소고기 채끝(생)|0|135|23.3|0|4.7|P|||USDA SR Legacy FDC 171766: Beef, loin, top loin steak, lean only, trimmed to 0" fat, select, raw
+소고기 다짐육 90% 살코기(생)|0|176|20|0|10|P|||USDA SR Legacy: Beef, ground, 90% lean meat / 10% fat, raw
+소고기 다짐육 85% 살코기(생)|0|215|18.6|0|15|P|||USDA SR Legacy: Beef, ground, 85% lean meat / 15% fat, raw
+소고기 다짐육 80% 살코기(생)|0|254|17.2|0|20|P|||USDA SR Legacy FDC 174036: Beef, ground, 80% lean meat / 20% fat, raw
+돼지 다짐육 96% 살코기(생)|0|121|21.1|0.2|4|P|||USDA SR Legacy FDC 169190: Pork, ground, 96% lean / 4% fat, raw
+돼지 다짐육 84% 살코기(생)|0|218|18|0.4|16|P|||USDA SR Legacy FDC 168372: Pork, ground, 84% lean / 16% fat, raw
+돼지 다짐육 일반(생)|0|263|16.9|0|21.2|P|||USDA SR Legacy FDC 167902: Pork, fresh, ground, raw
+소 간(생)|0|135|20.4|3.9|3.6|N|||R209-028003101-0000
+돼지 안심(생)|0|123|22.2|0|3.1|P|||R209-014008701-0000
+돼지 뒷다리살(생)|0|135|20.9|0|5|P|||R209-014001001-0000
+돼지 앞다리살(생)|0|159|20.2|0|7.9|P|||R209-014008801-0000
+오리 가슴살 껍질 제거(생)|0|117|21|0|3.1|P|||R209-040008601-0000
+양고기 다리살(생)|0|205|18.8|0.1|15.3|P|||R209-036018201-0000
+칠면조 가슴살 슬라이스|0|105|20|2|1.5|P|c,na|1장:20|
+소고기 육포|0|360|33.6|32|10.8|N|c,na,sn|1봉:30|P117_100040000-F066-001
+연어(생)|1|273|18.6|0|20.7|P|||R211-201094001-5311
+고등어(생)|1|242|17|4.8|16|P|||R211-021014001-5311
+꽁치(생)|1|198|23.4|0|10.6|P|||R211-037014001-0000
+삼치(생)|1|124|20.1|0|2.9|P|||R211-171014001-0000
+참치캔 살코기(기름 뺀 것)|1|120|26|0|1.5|P|c|1캔:100|
+참치캔 라이트(물)|1|100|23|0|1|P|c|1캔:100|
+대구살(생)|1|79|17.2|0|0.7|P|||R211-065034001-5519
+명태·동태(생)|1|76|16.6|0.2|0.6|P|||R211-107034001-5519
+광어(생)|1|139|22.4|0|3.3|P|||R211-043014001-0000
+가자미(생)|1|143|22.1|0.3|3.7|P|||R211-009014001-0000
+틸라피아(생)|1|97|20.2|0.2|1.2|P|||R211-245014001-0649
+새우(생)|1|82|18.1|0.1|0.6|P|||R211-717134001-0402
+오징어(생)|1|104|18.8|0.2|1.4|P|||R211-667114001-0000
+문어(삶은)|1|101|21.7|0.1|0.7|P|||R211-665054046-0000
+관자(생)|1|91|16.9|3.5|0.3|P|||R211-461014701-0000
+전복(생)|1|84|10.7|2.7|3|P|||R211-509077401-0000
+바지락 살|1|82|12.3|3.2|0.9|N|||R211-485014001-0000
+홍합 살|1|86|11.3|5.4|1.7|N|||R211-523057401-0000
+굴(생)|1|92|9.7|5.3|2.2|N|||R211-473074001-0000
+훈제 연어|1|225|23.2|0|14.7|P|na||R211-201093916-5311
+장어 구이|1|262|23.6|0|14.9|P|||R211-217074050-0000
+황태채(건)|1|372|82.7|0|2.4|N|na||R211-107034037-0000
+잔멸치(건)|1|310|60.3|1|5.4|N|na||R211-105033902-0000
+달걀(전란)|2|136|12.9|0.8|8.2|P|sn|1개:50|R210-003000001-0000
+달걀흰자|2|50|11.5|0.1|0.1|P||1개:33|R210-003005001-0000
+액상 난백|2|50|11.5|0.1|0.1|P|||R210-003005001-0000
+메추리알|2|146|12.8|1.7|9|P|sn|1개:10|R210-008000001-0000
+그릭요거트 무가당 무지방|2|60|10|4|0.4|P|d,sn|1컵:100|
+그릭요거트 플레인|2|97|9|4|5|P|d,sn|1컵:100|
+플레인 요거트 무가당|2|60|3.5|5|3|N|d|1컵:85|
+저지방 우유(1%)|2|43|3|4.9|1.3|N|d|1팩:200|P119_001020400-F006-001
+일반 우유|2|67|3.1|4.9|3.9|N|d|1팩:200|R213-009000000-0000
+락토프리 저지방 우유|2|50|3.2|4.8|1.5|N|lf|1팩:190|
+코티지치즈 저지방|2|72|12|3|1|P|d,sn||
+리코타치즈|2|150|11|3|10|N|d||
+라이트 모짜렐라|2|250|24|3|16|N|d||
+저지방 슬라이스치즈|2|230|20|6|14|N|d,na|1장:18|
+스트링치즈|2|300|25|2|21|N|d,sn|1개:20|
+두부(부침용)|3|105|8|3|7|P||1모:300|P106_001000100-F001-004
+연두부|3|50|4|3|2.2|N||1팩:250|P106_001000100-F007-002
+순두부|3|50|4|1|3.1|N|||P106_001000100-F006-002
+두부면|3|85|9|3|4|P|c|1팩:100|
+템페|3|190|19|9|11|P|||
+낫토|3|200|16.5|12|10|P|sn|1팩:50|
+대두단백(콩고기, 건조)|3|330|50|30|1|P|||
+에다마메(삶은)|3|122|11|9|5|N|sn||
+무가당 두유|3|45|3.8|1.5|2.2|N|sn|1팩:190|
+병아리콩(삶은)|3|183|9.2|29.2|3.2|C|||R104-021010083-0000
+렌틸콩(삶은)|3|150|9.8|25.4|0.9|C|||R104-020018183-0000
+강낭콩(삶은)|3|169|10.3|29.4|0.9|C|||R104-001000083-0000
+검은콩·서리태(삶은)|3|196|19|11.4|8.8|N|||R104-012050046-0000
+백미밥|4|151|2.4|33.7|0.3|C|gi|1공기:210|R101-013060300-0000
+현미밥|4|166|3.8|35.3|0.9|C||1공기:210|R101-013100500-0000
+잡곡밥|4|148|3.3|32|0.6|C||1공기:210|
+보리밥|4|140|2.8|31|0.4|C||1공기:210|
+귀리 혼합밥|4|140|3.5|28|1.5|C||1공기:210|
+곤약밥(곤약 50%)|4|80|1.5|18|0.1|C|c|1팩:150|
+오트밀(건)|4|371|13.4|70|3.7|C|sn|1회:40|R101-001020101-0000
+퀴노아(익힌)|4|120|4.4|21|1.9|C|||
+통밀 파스타(삶은)|4|150|6|30|1|C|||
+일반 파스타(삶은)|4|355|12.5|73|1.3|C||1회:100|제품 표시: PASTIFICIO ANTONIO PALLANTE 스파게티 100g당 355kcal
+스파게티 건면(듀럼밀, 삶기 전)|4|355|12.5|73|1.3|C||1인분:100|제품 표시: PASTIFICIO ANTONIO PALLANTE 스파게티 500g (100g당 355kcal)
+메밀국수(삶은)|4|124|3.5|25.7|0.4|C|||R101-005000046-0000
+쌀국수(삶은)|4|110|1.8|25|0.2|C|gi||
+통밀빵|4|317|11.4|45.7|10|C||1장:35|P101_021000400-F006-001
+호밀빵|4|260|8.5|48|3.3|C||1장:35|
+식빵|4|260|7|49|4|C|gi|1장:35|P101_021000400-F001-002
+베이글|4|298|10|51|6|C|gi,sn|1개:100|P101_012000400-F001-001
+통밀 또띠아|4|300|9|50|7|C||1장:40|
+콘플레이크|4|378|5.1|88|0.6|C|gi|1회:30|P116_012040000-F005-000
+무가당 뮤즐리|4|360|10|66|6|C|sn|1회:40|
+위트빅스(오리지널)|4|362|12|69|2|C|sn|4조각:75|
+누룽지(건)|4|380|7|84|1|C|gi|1회:40|
+뻥튀기·쌀과자|4|380|7|85|1|N|gi,sn||
+고구마(찐)|5|163|1.1|39.4|0.1|C|sn|1개:150|R102-006000049-0000
+군고구마|5|188|1.1|45.5|0.2|C|sn|1개:150|R102-006000050-0000
+단호박(찐)|5|66|1.7|15.4|0.8|C|||R106-198040049-0000
+감자(찐)|5|80|2.1|18.2|0.1|C|gi|1개:150|R102-001060049-0000
+옥수수(찐)|5|135|4.2|29.1|0.7|C||1개:150|R101-030020049-0000
+밤(찐)|5|155|3.2|34|0.7|C|sn|1개:15|R105-014000046-0000
+마(생)|5|45|1.6|9.6|0.3|C|||R102-011030001-0000
+연근(익힌)|5|62|1.1|14.4|0.1|C|||R106-141000047-0000
+가래떡|5|213|3.7|48.8|0.4|C|gi,sn|1줄:100|P101_006000500-F001-000
+현미 가래떡|5|220|4.5|47|1|C|sn|1줄:100|
+고구마 말랭이|5|300|3|72|0.5|C|sn||
+곤약면|5|7|0.1|3.2|0|N|c|1팩:200|R102-009010001-0000
+바나나|6|77|1.1|20|0.2|C|gi,sn|1개:100|R108-037000001-0000
+사과|6|57|0.2|14.1|0.7|C|sn|1개:300|R108-050000001-0000
+배|6|46|0.3|12.4|0|C|sn||R108-038040001-0000
+블루베리|6|48|0.6|12.6|0.1|C|sn|1컵:150|R108-047000001-0000
+냉동 믹스베리|6|50|0.8|12|0.3|C|sn||
+딸기|6|33|0.8|8.2|0.1|C|sn||R108-019010001-0000
+키위|6|66|0.9|16.1|0.6|C|sn|1개:90|R108-090020001-0000
+오렌지|6|47|0.9|11.8|0.2|C|sn|1개:200|R108-069000001-0000
+귤|6|39|0.5|10|0.1|C|sn|1개:80|R108-010020001-0000
+자몽|6|32|0.8|7.9|0.1|C|sn||R108-084000001-0000
+포도|6|51|0.6|13.6|0.1|C|sn||R108-098077301-0000
+수박|6|31|0.8|7.8|0.1|N|sn||R108-061030001-0000
+참외|6|40|0.6|10.5|0|C|sn||R108-086004101-0000
+파인애플|6|53|0.5|14.1|0.1|C|sn||R108-092000001-0000
+망고|6|61|0.7|16|0.1|C|sn||R108-028000001-0000
+복숭아|6|49|0.6|13.1|0|C|sn||R108-043020001-0000
+단감|6|56|0.4|14.9|0.1|C|sn||R108-001050001-0000
+체리|6|67|1.6|16.9|0.1|C|sn||R108-111000001-0000
+건대추|6|276|3.7|72.6|0.2|N|sn||R108-016000002-0000
+브로콜리|7|28|2.8|5.3|0.3|V|k||R106-092000047-0000
+양배추|7|29|1.4|7|0.1|V|||R106-129000001-0000
+시금치|7|29|3.4|4.9|0.4|V|k||R106-115000001-0000
+양상추|7|14|0.7|3.4|0.1|V|||R106-101143601-0000
+로메인|7|18|1.7|3.1|0.3|V|k||R106-101033601-0000
+샐러드 채소 믹스|7|20|1.5|3.5|0.2|V|k||
+케일|7|26|3.1|4.6|0.2|V|k||R106-180000001-0000
+청경채|7|10|1.4|1.6|0.1|V|k||R106-175000001-0000
+깻잎|7|47|4.5|8.9|0.5|V|k||R106-207007801-0000
+부추|7|22|1.8|4.1|0.3|V|k||R106-091040001-0000
+오이|7|14|1.2|3|0|V|||R106-148010001-0000
+토마토|7|19|1|4.3|0.2|V|||R106-186000001-0000
+방울토마토|7|25|1|6|0.1|V|sn||R106-186010001-0000
+파프리카|7|26|0.9|6.4|0.1|V|||R106-194008101-0000
+당근|7|31|1|7|0.1|V|||R106-041007601-0000
+애호박|7|22|1.1|5.1|0.1|V|||R106-198050001-0000
+가지|7|19|1.1|4.4|0|V|||R106-003000001-0000
+양파|7|29|1|6.5|0.2|V|||R106-132000001-0000
+새송이버섯|7|20|2.9|6.6|0.2|V|||R107-023000001-0000
+팽이버섯|7|21|2.5|7.1|0.5|V|||R107-025000001-0000
+표고버섯|7|18|2|6.1|0.3|V|||R107-027020001-0000
+아스파라거스|7|17|2|2.5|0.3|V|k||R106-122000001-0000
+콩나물|7|43|4.7|3.4|1.2|V|||R106-182000001-0000
+숙주|7|13|1.7|2.3|0.1|V|||R106-112000001-0000
+무|7|21|0.8|4.7|0.1|V|||R106-065027601-0000
+콜리플라워|7|27|2.2|4.8|0.5|V|||R106-030000001-0000
+셀러리|7|17|1|4|0.1|V|||R106-107000001-0000
+비트|7|26|1.6|5.3|0.1|V|||R106-095007601-0000
+우엉|7|69|2.6|15.3|0.1|V|||R106-154000001-0000
+미역(불린)|7|20|1.5|4|0.2|V|||
+구운 김(무조미)|7|300|40|40|3|N||1장:2|
+배추김치|7|38|2|6.2|0.6|N|na||P114_101010200-F007-000
+아몬드|8|581|23.4|20.1|50|F|sn|1줌:20|R105-020000002-0000
+호두|8|688|15.5|7.9|72|F|sn|1줌:15|R105-035000002-0000
+캐슈넛|8|570|18|30|44|F|sn|1줌:20|
+땅콩|8|567|28.5|19.9|46.2|F|sn|1줌:20|R105-007000058-0000
+피스타치오|8|584|26|20.8|48.9|F|sn|1줌:20|R105-032000058-0000
+마카다미아|8|720|8|14|76|F|sn|1줌:15|
+해바라기씨|8|582|19.3|24.1|49.8|F||1큰술:10|R105-034000058-0000
+호박씨|8|548|35.4|5.3|48.2|F||1큰술:10|R105-036000002-0000
+치아씨드|8|486|16.5|42.1|30.7|F||1큰술:10|R105-038000002-0000
+아마씨(분쇄)|8|540|21.8|30.4|43.3|F||1큰술:10|R105-037000058-0000
+참깨|8|557|26|21.8|45.1|F||1큰술:8|R105-026020058-0000
+혼합 견과 1봉|8|600|18|20|52|F|c,sn|1봉:25|
+무가당 땅콩버터|8|590|25|20|50|F||1큰술:16|
+아몬드버터|8|610|21|19|55|F||1큰술:16|
+아보카도|8|160|2|8.5|14.7|F||1개:140|R108-064000001-0000
+올리브유|8|921|0|0|100|F||1큰술:13|R114-017000000-0000
+들기름|8|920|0|0.1|99.9|F||1큰술:13|R114-003000000-0000
+아보카도유|8|917|0|0.5|99.5|F||1큰술:13|R114-032000000-0000
+다크초콜릿 85%|8|600|9|30|47|N|sn|1조각:10|
+편의점 삶은 달걀|9|145|13.5|1.4|8.7|P|c,sn|2개:100|R210-003000046-0000
+편의점 훈제란|9|150|12.5|1|10|P|c,na,sn|1개:50|
+편의점 닭가슴살 스테이크|9|150|20|5|5|P|c,na|1팩:100|
+편의점 샐러드(드레싱 제외)|9|30|2|5|0.5|V|c|1팩:150|
+연어 포케(밥 포함)|9|150|8|20|4|N|c|1팩:350|
+닭가슴살 샐러드 도시락|9|130|12|15|2.5|N|c|1팩:300|
+냉동 닭가슴살 볶음밥|9|140|9|20|3|N|c,na|1팩:200|
+참치마요 삼각김밥|9|200|5|30|6.5|N|c,na|1개:110|
+일반 김밥|9|180|5|30|4|N|c,na|1줄:250|
+순살 고등어 구이 팩|9|220|20|0|15|P|c,na|1팩:100|
+프로틴 바|9|380|30|40|12|N|c,sn|1개:50|
+프로틴 칩|9|450|40|40|15|N|c,sn|1봉:40|
+곤약 젤리|9|15|0|4|0|N|c,sn|1팩:150|
+단백질 음료(RTD)|10|60|9.6|3.5|0.8|P|c,sn,lf|1팩:250|
+고단백 락토프리 우유|10|55|8.5|3.5|0.8|P|c,sn,lf|1팩:250|
+유청 단백질 WPC|10|400|75|10|6|P|d,sn|1스쿱:30|
+유청 분리 단백질 WPI|10|400|100|0|0|P|lf,sn|1스쿱:20|
+식물성 단백질(완두)|10|380|75|8|6|P|sn|1스쿱:30|
+카제인 단백질|10|360|80|6|1.5|P|d,sn|1스쿱:30|
+아몬드 음료 무가당|10|15|0.5|0.3|1.2|N||1팩:190|
+꿀|10|313|0.3|84.8|0|N|gi|1큰술:20|R103-003000000-0000
+말토덱스트린(운동용 탄수)|10|380|0|95|0|N|gi|1회:30|
+이온음료|10|25|0|6|0|N|gi|1병:500|
+아메리카노|10|2|0.1|0.3|0|N||1잔:350|
+탄산수|10|0|0|0|0|N|||
+무가당 콤부차|10|10|0|2.5|0|N||1병:350|`.split('\n').map(l=>{const[n,c,k,p,cb,f,role,tg,u,code]=l.split('|');const[uN,uG]=u?u.split(':'):[];return{n,c:+c,k:+k,p:+p,cb:+cb,f:+f,role,t:tg?tg.split(','):[],uN,uG:uG?+uG:0,code:code||'',w:/^(닭가슴살\(|닭안심|소고기 우둔|돼지 안심|돼지 뒷다리|달걀\(|두부\(|연어\(|참치캔 살코기|대구살|새우|현미밥|백미밥|잡곡밥|고구마\(|오트밀|감자\(|바나나|브로콜리|양배추|샐러드 채소|오이|토마토|올리브유|아몬드|아보카도|그릭요거트 무가당|유청|편의점 삶은|단백질 음료)/.test(n)?4:1,meat:+c<2||/닭|소고기|돼지|연어|고등어|참치|멸치|황태|육포|칠면조/.test(n)}});
+let seed=1;
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const excl=()=>($('excl').value||'').split(/[,，]/).map(x=>x.trim()).filter(Boolean);
+function allowed(f,d,ex){if(d.h_veg&&f.meat)return false;if(d.h_lact&&f.t.includes('d'))return false;if((d.h_htn||d.m_ster)&&f.t.includes('na'))return false;return !ex.some(e=>f.n.includes(e))}
+const qty=(f,g)=>{if(!f.uG)return'';const m=f.uN.match(/^(\d+)(.*)$/);const q=g/f.uG*(+m[1]);return ` <em>(약 ${q>=1?Math.round(q*2)/2:q.toFixed(1)}${m[2]})</em>`};
+const ORG={
+ '소고기 우둔(생)':{KR:[166,23.1,0,7.3,'식약처 한우1등급 우둔'],US:[123,23.7,0,2.4,'USDA top round, lean, select'],AU:[117,22,0,3.1,'FSANZ topside separable lean (지방은 에너지로 역산)']},
+ '소고기 홍두깨(생)':{KR:[146,22.7,0,5.4,'식약처 한우1등급 홍두깨'],US:[120,23.3,0,3,'USDA eye of round, select']},
+ '소고기 사태(생)':{KR:[157,23.1,0,6.4,'식약처 한우1등급 사태'],US:[128,21.8,0,3.9,'USDA shank, lean, choice'],AU:[96,21.9,0,0.6,'FSANZ shin separable lean']},
+ '소고기 안심(생)':{KR:[205,19.2,0,13.1,'식약처 한우1등급 안심'],US:[135,22.2,0,5.1,'USDA tenderloin, lean, select']},
+ '소고기 채끝(생)':{KR:[230,17.6,0,16.5,'식약처 한우1등급 채끝'],US:[135,23.3,0,4.7,'USDA top loin, lean, select']},
+ '돼지 안심(생)':{KR:[123,22.2,0,3.2,'식약처 돼지 안심'],US:[109,21,0,2.2,'USDA pork tenderloin, lean']},
+ '돼지 뒷다리살(생)':{KR:[135,20.9,0,5,'식약처 돼지 뒷다리'],US:[136,20.5,0,5.4,'USDA pork leg (ham), lean']},
+ '돼지 앞다리살(생)':{KR:[159,20.2,0,7.9,'식약처 돼지 앞다리']}};
+const OLAB={KR:'국산',US:'미국산',AU:'호주산'};
+const BASE=new Map(FOODS.map(f=>[f.n,{uN:f.uN,uG:f.uG}]));
+const overs=()=>{try{return JSON.parse(localStorage.getItem('dietrx_food_over')||'{}')}catch(e){return{}}};
+function applyOver(){const O=overs();for(const f of FOODS){const v=O[f.n];
+ if(!v){if(f.edited){const b=BASE.get(f.n);if(b){f.uN=b.uN;f.uG=b.uG}f.edited=false;if(f._k!=null&&!ORG[f.n]){[f.k,f.p,f.cb,f.f]=[f._k,f._p,f._cb,f._f]}f._k=null;}continue}
+ if(!f.edited||f._k==null){f._k=f.k;f._p=f.p;f._cb=f.cb;f._f=f.f}
+ [f.k,f.p,f.cb,f.f]=[v.k,v.p,v.cb,v.f];f.uN=v.uN||'';f.uG=v.uG||0;f.edited=true}}
+function applyOrigin(){const sel={b:$('orgBeef').value,p:$('orgPork').value};
+ for(const n in ORG){const f=FOODS.find(z=>z.n===n);if(!f)continue;const want=n.startsWith('소고기')?sel.b:sel.p;
+  const v=ORG[n][want]||ORG[n].US||ORG[n].KR;const used=ORG[n][want]?want:(ORG[n].US?'US':'KR');
+  [f.k,f.p,f.cb,f.f]=v;f.code=v[4];f.org=OLAB[used]+(used!==want?` (${OLAB[want]} 자료 없음)`:'')}}
+let kakaoBase=null,kakaoEdited=null,lastAutoKakao='',editCtx=null,dayUsed=new Set(),pins={},frozen={},pickMeal=null,lastSched=[],lastMenus=[],shFood=null,timeOv={},custom=null,supp={};
+const escS=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const suppTxt=s=>s.n+(s.a?' '+s.a+(s.u||''):'');
+function buildMenu(x0,d,R,ex,pl,autoOff){
+ const pin=(pl||[]).map((p,k)=>{const f=FOODS.find(z=>z.n===p.n);return f?[f,p.g,k]:null}).filter(Boolean);
+ const sum=a=>a.reduce((t,[f,g])=>[t[0]+f.k*g/100,t[1]+f.p*g/100,t[2]+f.cb*g/100,t[3]+f.f*g/100],[0,0,0,0]);
+ const pt=sum(pin);
+ const x={...x0,p:Math.max(0,x0.p-pt[1]),c:Math.max(0,x0.c-pt[2]),f:Math.max(0,x0.f-pt[3])};
+ const auto=(autoOff||x.p*4+x.c*4+x.f*9<60)?{it:[]}:autoMenu(x,d,R,ex,pin.some(([f])=>f.role==='V'));
+ const it=[...pin,...auto.it];
+ return{it,t:sum(it)};
+}
+function autoMenu(x,d,R,ex,hasVeg){
+ const ok=f=>allowed(f,d,ex),sn=x.s<1,work=!!x.work;
+ const mealP=f=>f.c!==10&&!(f.c===2&&!/달걀|메추리|난백|흰자/.test(f.n));
+ const Ps=FOODS.filter(f=>f.role==='P'&&ok(f)&&(sn?f.t.includes('sn'):mealP(f)));
+ let Cs=FOODS.filter(f=>f.role==='C'&&ok(f)&&(sn?f.t.includes('sn'):f.c!==6));
+ if(work){let g=Cs.filter(f=>f.t.includes('gi')||f.c===5||f.c===6);if(d.h_dm||d.m_ster)g=g.filter(f=>!f.t.includes('gi'));if(g.length)Cs=g}
+ else if(d.h_dm||d.m_ster){const g=Cs.filter(f=>!f.t.includes('gi'));if(g.length)Cs=g}
+ const Vs=FOODS.filter(f=>f.role==='V'&&ok(f)),Fs=FOODS.filter(f=>f.role==='F'&&ok(f)&&(!sn||f.t.includes('sn')));
+ const wt=f=>f.w*(d.goal==='gain'&&f.role!=='P'?Math.min(2,Math.max(0.6,f.k/150)):1)*(dayUsed.has(f.n)?0.15:1);
+ const pk=a=>{if(!a.length)return null;let T=a.reduce((x,f)=>x+wt(f),0)*R();for(const f of a){T-=wt(f);if(T<=0)return f}return a[a.length-1]};
+ const v=(sn||hasVeg)?null:pk(Vs),vg=v?100:0;
+ let best=null;
+ for(let i=0;i<14;i++){
+  const P=pk(Ps),C=x.c>8?pk(Cs):null;if(!P)break;
+  let gp=0,gc=0;
+  for(let k=0;k<4;k++){gc=C?Math.max(0,(x.c-(v?v.cb:0)-gp*P.cb/100)/(C.cb/100)):0;gp=Math.max(0,(x.p-(v?v.p:0)-gc*(C?C.p:0)/100)/(P.p/100))}
+  gp=Math.min(gp,450);gc=Math.min(gc,600);
+  const fat=(v?v.f:0)+gp*P.f/100+gc*(C?C.f:0)/100;
+  best={P,C,gp,gc,fat};if(fat<=x.f*1.3+3&&gp<=(/난백|흰자|음료|우유/.test(P.n)?400:280))break;
+ }
+ const it=[];if(!best)return{it};
+ const rg=g=>g>=20?Math.round(g/5)*5:Math.max(1,Math.round(g));
+ if(best.gp>=5){if(P50()&&isMeat(best.P)){const g50=r50(best.gp);if(best.C&&best.C.cb)best.gc=Math.max(0,best.gc-(g50-best.gp)*best.P.cb/best.C.cb);best.fat+=(g50-best.gp)*best.P.f/100;best.gp=g50}it.push([best.P,rg(best.gp)])}
+ if(best.C&&best.gc>=15)it.push([best.C,rg(best.gc)]);
+ if(v)it.push([v,vg]);
+ let rem=x.f-best.fat;if(rem>4.5){const F=pk(Fs);if(F){let gf=rem/(F.f/100);const cap=F.uG?F.uG*2.5:60;if(gf>cap)gf=cap;it.push([F,rg(gf)]);rem-=gf*F.f/100;
+  if(rem>4.5){const O=Fs.filter(z=>z.f>=90&&z!==F);const F2=O.length?O[Math.floor(R()*O.length)]:null;if(F2)it.push([F2,rg(rem/(F2.f/100))])}}}
+ it.forEach(([f])=>dayUsed.add(f.n));
+ return{it};
+}
+function renderFoods(d){
+ const q=($('fq').value||'').trim(),c=$('fcat').value,ex=excl();
+ const L=FOODS.filter(f=>(!q||f.n.includes(q))&&(c===''||f.c===+c));
+ $('fcount').textContent=`${L.length}개 표시 / 전체 ${FOODS.length}개`;
+ $('ftb').innerHTML=L.map(f=>`<tr class="${allowed(f,d,ex)?'':'dim'}"><td><b>${f.n}</b></td><td>${CATS[f.c]}</td><td class="n">${f.k}</td><td class="n">${f.p}</td><td class="n">${f.cb}</td><td class="n">${f.f}</td><td>${f.uN?f.uN+' = '+f.uG+'g':''}</td><td>${f.edited?'<span class="pill edp">직접 수정</span>':''}${f.org?`<span class="pill" title="${f.code}">${f.org}</span>`:f.code?`<span class="pill" title="${f.code}">${f.code.startsWith('USDA')?'USDA':f.code.startsWith('제품 표시')?'제품 표시':'식약처 DB'}</span>`:'<span class="pill">추정치</span>'}${f.t.filter(x=>TAGN[x]).map(x=>`<span class="pill">${TAGN[x]}</span>`).join('')}</td><td style="white-space:nowrap"><button type="button" class="addb" data-n="${f.n}">넣기</button> <button type="button" class="edb" data-n="${f.n}">수정</button></td></tr>`).join('');
+}
+
+function calc(){
+ const d={};['name','sex','age','ht','wt','bf','exp','goal','job','wake','sleep','wtime','mealN','tw','weeks','rtN','rtMin','rtI','caN','caMin','caI','steps'].forEach(k=>d[k]=v(k));
+ HEALTH.forEach(([id])=>d[id]=v(id));ALLM.forEach(([id])=>d[id]=v(id));d.glp=v('glp');d.glpPh=v('glpPh');if(d.glpPh==='titr'||!d.glpPh)d.glpPh='w4';d.glpUp=v('glpUp');if(d.h_dial)d.h_ckd=true;
+ const W=[],N=[];const o={W,N,d};
+ const w=d.wt||70,h=d.ht||170,age=d.age||30,m=d.sex==='m',exp=+d.exp;
+ const bmi=w/((h/100)**2);o.bmi=bmi;
+ // 1. BMR
+ let bmr,method;
+ if(d.bf&&d.bf>3&&d.bf<60){const lbm=w*(1-d.bf/100);bmr=370+21.6*lbm;method='Katch-McArdle';o.lbm=lbm}
+ else{bmr=10*w+6.25*h-5*age+(m?5:-161);method='Mifflin-St Jeor'}
+ o.bmr=bmr;o.method=method;
+ // 5. 생활활동 + 운동
+ let fac=JOB[d.job][0];
+ if(d.steps){fac=Math.min(1.75,Math.max(1.15,1.15+(d.steps-3000)/1000*0.035));}
+ const neat=bmr*(fac-1);
+ const rtK=(d.rtN||0)*((d.rtMin||0)/60)*((+d.rtI)-1)*w/7;
+ const caK=(d.caN||0)*((d.caMin||0)/60)*((+d.caI)-1)*w/7;
+ const eat=rtK+caK;const tdee=bmr+neat+eat;
+ Object.assign(o,{fac,neat,rtK,caK,eat,tdee});
+ // 체성분 기반 에너지 밀도 (Hall 2008, Forbes 곡선)
+ const bfPct=(d.bf&&d.bf>3&&d.bf<60)?d.bf:Math.max(5,1.2*bmi+0.23*age-10.8*(m?1:0)-5.4);o.bfEst=!(d.bf&&d.bf>3&&d.bf<60);o.bfPct=bfPct;
+ const fm0=w*bfPct/100,ffm0=w-fm0;
+ const rho=fm=>{const p=10.4/(10.4+fm);return p*1816+(1-p)*9440};
+ const rho0=rho(fm0);o.rho0=rho0;
+ const tdeeAt=(wt,ffm)=>{const b=o.lbm?370+21.6*ffm:10*wt+6.25*h-5*age+(m?5:-161);return b*fac+eat*wt/w};
+ // 체지방 수준
+ let lvl;
+ if(d.bf){lvl=m?(d.bf<15?'lean':d.bf>25?'high':'mid'):(d.bf<23?'lean':d.bf>32?'high':'mid')}
+ else lvl=bmi>=30?'high':bmi>=25?'mid':'midlean';
+ const g=d.goal;
+ const maxLossPct={high:1.0,mid:0.75,midlean:0.7,lean:0.5}[lvl];o.lvl=lvl;
+ const under=bmi<18.5;o.under=under;
+ const gainWk=g==='gain'?(under?Math.min(0.5,0.0075*w):0.005*w):BULK_WK[exp]/100*w;o.gainWk=gainWk;
+ // 4. 목표 체중·기간
+ let rateWk=0;
+ const hasT=d.tw&&d.weeks&&Math.abs(d.tw-w)>=0.3;
+ if(d.h_preg){W.push('임신·수유 중에는 체중 감량 식단을 제공하지 않습니다. 산부인과·임상영양사 지도를 따르세요. 아래 수치는 유지 기준 참고값입니다.')}
+ if(hasT&&!d.h_preg){
+  const diff=d.tw-w,req=diff/d.weeks;o.req=req;
+  if(diff<0&&(g==='bulk'||g==='gain'))W.push('목적은 증량인데 목표 체중이 현재보다 낮습니다. 목적이나 목표 체중을 확인하세요.');
+  if(diff>0&&(g==='cut'||g==='recomp'))W.push('목적은 감량인데 목표 체중이 현재보다 높습니다. 목적이나 목표 체중을 확인하세요.');
+  if(diff<0){
+   let cap=-maxLossPct/100*w;if(g==='recomp'||g==='rehab')cap=Math.max(cap,-0.5/100*w);
+   rateWk=Math.max(req,cap);
+   if(req<cap){o.realWeeks=Math.ceil(diff/cap);if(!(d.glp&&d.glpPh!=='stop'))W.push(`요청 속도(주 ${Math.abs(req).toFixed(2)}kg)가 근손실 위험 한계(주 ${Math.abs(cap).toFixed(2)}kg, 체중의 ${(Math.abs(cap)/w*100).toFixed(2)}%)를 넘습니다. 현실적 기간은 약 ${o.realWeeks}주입니다.`)}
+  }else{
+   rateWk=Math.min(req,gainWk);
+   if(req>gainWk){o.realWeeks=Math.ceil(diff/gainWk);W.push(`요청 증량 속도(주 ${req.toFixed(2)}kg)가 권장 상한(주 ${gainWk.toFixed(2)}kg, 체중의 ${(gainWk/w*100).toFixed(2)}%)보다 빠릅니다. 초과분은 대부분 체지방이 됩니다. 현실적 기간은 약 ${o.realWeeks}주입니다.`)}
+  }
+ }else if(!d.h_preg){
+  rateWk={cut:-maxLossPct*0.8/100*w,recomp:(lvl==='lean'?0:-0.3/100*w),bulk:gainWk*0.8,gain:gainWk,maintain:0,rehab:0}[g];
+ }
+ let adj=rateWk*rho0/7;
+ if(rateWk>0){const lo=g==='gain'?0.10:0.05,hi=g==='gain'?0.20:0.15;adj=Math.min(hi*tdee,Math.max(lo*tdee,adj))}
+ if(g==='bulk'||g==='gain'){
+  if(!((d.rtN||0)>=2))W.push('근력운동 없이 늘린 체중은 대부분 체지방입니다. 증량 기간에는 웨이트 주 2–3회 이상을 함께 하세요.');
+  if(g==='bulk'&&d.bf&&((m&&d.bf>20)||(!m&&d.bf>30)))W.push('체지방률이 이미 높은 편입니다. 증량보다 리컴프(체지방↓+근육 유지) 기간을 먼저 두는 것도 방법입니다.');
+  if(g==='gain'&&!under&&bmi>=23)W.push('BMI가 정상 이상입니다. 근육 위주의 증량이 목표라면 "근비대 (린벌크)"가 더 맞습니다.');
+ }
+ if(g==='rehab'||d.h_joint){const lim=-0.1*tdee;if(adj<lim){adj=lim;W.push('조직 회복 중에는 하루 결손을 유지 칼로리의 10% 이내로 제한했습니다. 큰 결손은 회복을 늦춥니다.')}}
+ const onGlp=d.glp&&d.glpPh!=='stop';o.minMode=onGlp;
+ const GR=onGlp?glpRule(d,(d.rtN||0)>0):null;o.GR=GR;
+ if(d.glp){
+  if(onGlp){if(!(g==='bulk'||g==='gain')){const lo=-(1-GR.k[0])*tdee,hi=-(1-GR.k[1])*tdee;adj=Math.min(hi,Math.max(lo,adj));if(g==='rehab'||d.h_joint)adj=Math.max(adj,-0.1*tdee)}else W.push('주사제 사용 중에는 식욕 억제가 강해 증량 목적과 맞지 않습니다. 운동 목적을 다시 확인하세요.');
+   W.push(`${GLPN[d.glp]} 사용 중: 약효로 실제 섭취량이 계획보다 줄기 쉽습니다(임상에서 자유 식사 섭취량 수백 kcal 감소). 아래 칼로리는 근손실을 막기 위한 '최소 이 정도는 먹기' 목표로 보세요.`);
+   if(!((d.rtN||0)>=2))W.push('GLP-1 계열 사용 시 빠진 체중의 약 25–39%가 제지방(근육 등)이라는 메타분석이 있습니다. 근력운동 주 2회 이상을 꼭 넣으세요.');
+   if(bmi<27&&!d.h_dm&&d.glp!=='reta')W.push('BMI 27 미만: 비만 치료 허가 기준(BMI 30 이상, 또는 27 이상 + 동반질환) 밖입니다. 처방 의사와 사용 목적을 확인하세요.');
+  }else{if(adj<-0.1*tdee)adj=-0.1*tdee;W.push('GLP-1 중단 후: 식욕이 돌아오며 체중 재증가가 흔합니다. 큰 결손 대신 유지에 가까운 칼로리, 높은 단백질, 근력운동 유지가 핵심입니다.')}
+  if(d.m_phen||d.m_qsy||d.m_con||d.m_orl)W.push('주사제와 먹는 다이어트 약을 함께 쓰고 있습니다. 한 의사가 두 약을 모두 알고 관리하는지 확인하세요.');
+ }
+ if(d.glp==='reta'){
+  W.push('레타트루타이드는 2026년 12월 기준 미국 FDA·식약처 허가 전인 임상시험 약입니다(TRIUMPH 3상 진행, 릴리는 2027년 초 FDA 신청 예정). 임상시험 참여가 아닌 경로(직구·"연구용 펩타이드")로 구한 제품은 성분·용량이 검증되지 않아 권하지 않습니다. 복용 중이면 담당 의사를 먼저 확인하세요.');
+  if(onGlp){W.push('레타트루타이드는 감량 폭이 기존 주사제보다 큽니다(3상 80주 평균: 4mg 17.6%, 9mg 23.7%, 12mg 25–28%). 계획보다 빨리 빠지기 쉽습니다. 주당 체중의 1%보다 빠르게 빠지면 칼로리를 더 줄이지 말고 단백질·근력운동부터 지키세요.');
+   N.push('레타트루타이드 심박수: 용량에 따라 안정 시 심박이 오르고 약 24주에 정점을 찍은 뒤 내려옵니다. 운동 강도는 심박수 대신 자각 강도(RPE)로 잡고, 두근거림·어지럼이 있으면 의사와 상의하세요.');
+   N.push('레타트루타이드 부작용 관리: 메스꺼움·설사·변비는 주로 증량기에 몰립니다(고용량 군 부작용 중단 최대 약 11%). 끼니를 작게 나누고 물을 충분히 마시세요. 피부가 따끔거리거나 예민해지는 이상감각(2상에서 약 7%)이 생기면 처방 의사에게 알리세요.');
+   N.push('레타트루타이드 체성분: 2상 하위연구(DXA, 36주)에서 체지방이 8mg 26%, 12mg 23% 줄었고 제지방이 과도하게 빠지지는 않았다고 보고됐지만, 3상 체성분 자료는 아직 공개되지 않았습니다. 2–4주마다 인바디로 골격근량을 함께 확인하세요.')}}
+ if(d.m_phen||d.m_qsy){W.push('펜터민 계열은 식욕억제 효과로 끼니를 거르기 쉽습니다. 칼로리가 하한선 아래로 떨어지지 않게 단백질 끼니를 먼저 지키세요. 국내에서는 단기 사용(원칙 4주 이내) 약입니다.')}
+ if(d.m_ins)W.push('인슐린·설포닐우레아 사용 중 칼로리를 줄이면 저혈당 위험이 큽니다. 감량 시작 전 반드시 의사와 약 용량을 조정하세요.');
+ let target=tdee+adj;
+ const floor=Math.max(bmr,m?1500:1200);
+ if(target<floor){target=floor;adj=target-tdee;W.push(`계산된 섭취량이 하한선(기초대사량 또는 ${m?1500:1200}kcal)보다 낮아 하한선으로 올렸습니다. 감량 속도가 그만큼 느려집니다.`)}
+ // 주 단위 시뮬레이션: 체중이 변하면 소비량도 변함
+ const goalW=hasT?d.tw:null;
+ const simTo=(tg,ad)=>{let fm=fm0,ffm=ffm0,wt=w,reached=null;
+  for(let wk=1;wk<=156;wk++){const dW=(tg-tdeeAt(wt,ffm))*7/rho(fm),p=10.4/(10.4+fm);ffm+=p*dW;fm+=(1-p)*dW;wt=fm+ffm;
+   if(goalW!=null&&((ad<0&&wt<=goalW)||(ad>0&&wt>=goalW))){reached=wk;break}
+   if(Math.abs(dW)<0.02)break}
+  return{reached,wt}};
+ // 입력한 기간 안에 도달하도록 섭취량을 다시 맞춤(체중 변화로 소비량이 바뀌는 것 반영)
+ const gWk=o.realWeeks||d.weeks;
+ if(hasT&&!d.h_preg&&Math.abs(adj)>20&&Math.sign(adj)===Math.sign(d.tw-w)){
+  const ok=ad=>{const r0=simTo(tdee+ad,ad).reached;return r0!=null&&r0<=gWk};
+  if(!ok(adj)){let lim;
+   if(adj>0)lim=(g==='gain'?0.20:0.15)*tdee;
+   else{let capL=-maxLossPct/100*w;if(g==='recomp'||g==='rehab')capL=Math.max(capL,-0.5/100*w);
+    lim=Math.max(floor-tdee,1.25*capL*rho0/7);if(g==='rehab'||d.h_joint)lim=Math.max(lim,-0.1*tdee);if(onGlp)lim=Math.max(lim,-(1-GR.k[0])*tdee);else if(d.glp)lim=Math.max(lim,-0.1*tdee)}
+   if(Math.abs(lim)>Math.abs(adj)){
+    if(ok(lim)){let lo=adj,hi=lim;for(let k=0;k<30;k++){const mid=(lo+hi)/2;if(ok(mid))hi=mid;else lo=mid}adj=hi}
+    else{adj=lim;const rr=simTo(tdee+adj,adj).reached;W.push(`체중이 변하면 소비 칼로리도 함께 변해서, 안전 범위 안의 최대 섭취 조정으로도 ${gWk}주 안에 목표에 닿지 않습니다. ${rr?`현실적 기간은 약 ${rr}주입니다.`:'이 섭취량으로는 목표 전에 정체됩니다.'}`)}
+    target=tdee+adj}}}
+ rateWk=adj*7/rho0;
+ Object.assign(o,{adj,target,rateWk});
+ if(Math.abs(adj)>20){const sr=simTo(target,adj);o.simW=sr.wt;o.weeksTo=sr.reached;o.plateau=(goalW!=null&&!sr.reached)?sr.wt:null;
+  if(sr.reached&&goalW!=null)o.rateWk=(goalW-w)/sr.reached}
+ // 매크로
+ const rt=(d.rtN||0)>0;
+ const refW=bmi>=30?(d.tw&&d.tw<w?Math.max(d.tw,25*(h/100)**2):25*(h/100)**2):w;o.refW=refW;
+ let pk,pRange;
+ if(g==='cut'||g==='recomp'){ if(!rt){pk=1.4;pRange='1.2–1.6'} else if(lvl==='lean'){pk=2.4;pRange='1.9–3.2'} else {pk=2.0;pRange='1.6–2.2'} }
+ else if(g==='bulk'||g==='gain'){pk=1.8;pRange='1.6–2.2'}
+ else if(g==='rehab'){pk=1.8;pRange='1.6–2.0'}
+ else {pk=rt?1.6:1.3;pRange=rt?'1.6–2.2':'1.2–1.6'}
+ if(age>=65&&!d.h_ckd){const chronic=d.h_dm||d.h_liver||d.h_bone||d.h_joint||d.h_anemia||d.h_lipid||d.h_htn;const fl=chronic?1.2:rt?1.2:1.0;if(pk<fl){pk=fl;pRange=chronic?'1.2–1.5 (PROT-AGE, 질환)':rt?'1.2 이상 (PROT-AGE, 운동)':'1.0–1.2 (PROT-AGE)'}N.push(`65세 이상: PROT-AGE 권고는 건강한 노인 1.0–1.2 g/kg, 운동하는 노인 1.2 g/kg 이상, 급·만성 질환이 있으면 1.2–1.5 g/kg입니다(중증 신장 질환 제외). 현재 ${pk.toFixed(1)} g/kg로 계산했습니다.`)}
+ if(onGlp&&!d.h_ckd&&!(g==='bulk'||g==='gain')){pk=Math.max(GR.pk,age>=65?1.2:0);pRange=`${pk.toFixed(1)} (${GLPN[d.glp]} ${GR.label}${rt?' · 근력운동':''})`}
+ if(d.m_ster&&!d.h_ckd&&pk<1.6){pk=Math.min(1.6,pk+0.2);pRange+=' · 스테로이드 상향'}
+ if(d.glp&&!onGlp&&!(g==='bulk'||g==='gain')){pk=Math.max(pk,1.4);pRange=(pRange==='1.6–2.2'||pRange==='1.9–3.2')?pRange:'1.2–1.6 (GLP-1 공동 권고)'}
+ let P=pk*refW;if(d.glp&&!d.h_ckd)P=Math.max(P,80);
+ if(d.h_ckd){if(d.h_dial){P=1.1*w;pk=1.1;pRange='1.0–1.2 (투석, 의사 지시 우선)';W.push('투석 중: 투석으로 아미노산이 빠져나가 단백질은 오히려 1.0–1.2 g/kg가 권고됩니다(KDOQI 2020). 칼륨·인·수분 제한은 담당 의사·임상영양사 지시를 따르세요.')}else{P=0.8*w;pk=0.8;pRange='0.6–0.8 (의사 지시 우선)';W.push('신장 질환(투석 전): 단백질을 0.8 g/kg로 맞췄습니다(KDIGO 2024). 의사 지시 없이 0.6 g/kg 미만으로 스스로 줄이지 마세요 — 매우 낮은 단백질 섭취는 오히려 신부전 위험 증가와 관련됩니다. 반드시 담당 의사·임상영양사의 지시를 따르세요.')}}
+ if(d.h_liver)W.push('간 질환: 음주 금지, 과당 음료 제한. 진행된 간질환이면 식단을 의사와 먼저 상의하세요.');
+ let fPct=(lvl==='lean'&&(g==='cut'||g==='recomp'))?0.22:g==='gain'?0.30:0.27;
+ if(onGlp)fPct=Math.min(fPct,GR.fat);
+ let F=Math.max(target*fPct/9,0.6*w);
+ if(d.m_orl){F=Math.min(F,target*0.3/9);N.push('오르리스타트: 지방은 하루 칼로리의 30% 이하, 세 끼에 고르게 나눕니다. 기름진 한 끼는 지방변·복부 불편을 일으킵니다.')}
+ if(onGlp)F=Math.min(F,target*0.3/9);
+ let C=(target-P*4-F*9)/4;
+ if(C<1.5*w&&F>0.5*w){F=Math.max(0.5*w,F-(1.5*w-C)*4/9);C=(target-P*4-F*9)/4}
+ if(d.m_sglt&&C<130){const need=(130-C)*4/9;F=Math.max(0.5*w,F-need);C=(target-P*4-F*9)/4;if(C<130)W.push('SGLT2 억제제: 탄수화물이 하루 130g 미만인 저탄수·케토 식단은 정상혈당 케톤산증 위험이 있어 피해야 합니다. 칼로리나 단백질 목표를 다시 확인하세요.');else N.push('SGLT2 억제제: 탄수화물을 하루 130g 이상으로 유지했습니다(저탄수·케토 금지).')}
+ if(C<0){C=0;W.push('칼로리 대비 단백질이 너무 높습니다. 목표 체중이나 기간을 다시 확인하세요.')}
+ if(rt&&C<2*w&&g!=='rehab')N.push(`탄수화물이 체중당 ${(C/w).toFixed(1)}g으로 낮아 고강도 세션 수행이 떨어질 수 있습니다. 운동 전후 끼니에 몰아주세요.`);
+ if(g==='gain')N.push('체중 증가 요령: 끼니를 거르지 않게 알람을 맞추고, 국물·채소로 배를 먼저 채우지 않습니다. 밥에 견과·올리브유·치즈를 더해 같은 양으로 칼로리를 올리고, 식사가 부담되면 마시는 칼로리(쉐이크)를 씁니다. 끼니를 늘렸습니다.');
+ if(g==='bulk'||g==='gain')N.push(`2주 평균 체중으로 조정합니다: 2주 동안 늘지 않으면 하루 +150–200kcal, 주당 ${(o.gainWk*1.5).toFixed(2)}kg 넘게 늘면 −150kcal. 매일 아침 같은 조건으로 재고 주간 평균을 비교하세요.`);
+ if(onGlp)N.push('GLP-1 식사 요령: 단백질 반찬을 먼저 먹고, 천천히, 배부르면 멈춥니다. 튀김·기름진 음식과 탄산은 메스꺼움을 키우니 피하고, 마지막 식사는 취침 3시간 전에 끝냅니다. 끼니를 작게 나눠 횟수를 늘렸습니다.');
+ if(d.m_con)N.push('콘트라브: 고지방 식사와 함께 복용하지 않습니다(약 흡수가 크게 늘어 경련 위험). 음주는 피하세요.');
+ if(d.m_qsy)N.push('큐시미아(토피라메이트 포함): 신장결석 예방을 위해 물을 충분히 마시고, 케토 식단은 피합니다.');
+ if(d.m_diu)N.push('이뇨제: 땀을 많이 흘리는 날은 수분·전해질을 보충하고, 칼륨 섭취는 처방 의사 지시를 따릅니다.');
+ if(onGlp){const PHN={w0:'시작 주: 목표는 감량이 아니라 부작용 적응과 습관 세팅입니다. 칼로리는 유지의 80–90%로 크게 줄이지 않고, 쉐이크·수프 같은 마시는 형태를 적극 씁니다. 이번 주에 인바디·악력·주요 운동 1RM을 기준값으로 재 두세요.',w4:'4주(1차 증량): 식욕 억제가 체감되는 시기입니다. 칼로리는 유지의 70–80%로 내리되 하한선은 지키고, 끼니마다 단백질부터 먹습니다. 주당 감량이 체중의 1%를 넘거나 근육량이 빠지면 칼로리를 늘립니다.',w8:'8주(2차 증량): 감량이 가장 빠르고 근손실 위험이 가장 큰 구간입니다. 단백질을 최대로 올리고(류신이 풍부한 유청 활용), 식이섬유·종합비타민·전해질을 챙기세요. 인바디에서 빠진 체중 중 제지방 비율이 25%를 넘으면 단백질과 칼로리를 늘립니다. 근력운동 볼륨은 유지합니다.',maint:'12주 이후(안정기): 부작용이 줄고 감량이 완만해집니다. 칼로리를 유지의 75–85%로 조금 올려 운동 수행을 회복하고, 약 없이도 지킬 식습관(정량 접시, 단백질 먼저)을 연습시킵니다. 감량이 끝나가면 주당 100–150kcal씩 올리는 역다이어트를 미리 계획하세요.'};N.push(PHN[GR.ph]);
+  if(GR.up)N.push('용량을 올린 주·투여 후 1–3일: 메스꺼움이 가장 심한 때라 끼니를 더 잘게 나눴습니다. 쉐이크·수프처럼 마시는 형태로 단백질을 채우세요.');
+  N.push(`${GLPN[d.glp]} 기준 조정: 칼로리는 유지의 ${Math.round(GR.k[0]*100)}–${Math.round(GR.k[1]*100)}%, 단백질 ${GR.pk.toFixed(1)} g/kg, 하루 ${GR.mn[0]===GR.mn[1]?GR.mn[0]:GR.mn[0]+'–'+GR.mn[1]}회, 탄수화물은 운동 전후 끼니에 몰아 배치합니다.`+(GR.str===1?' 삭센다는 식욕 억제가 약한 편이라 덜 먹는 것보다 과식 관리 비중이 큽니다.':GR.str===3?' 식욕 억제가 강한 약이라 칼로리·단백질 부족을 가장 엄격하게 관리합니다.':''));
+  N.push('매 끼 순서: 단백질 → 채소 → 탄수화물. 한 끼 정량은 손바닥 크기 단백질 1개, 주먹 크기 채소 1개, 탄수화물 반 주먹부터 시작합니다. 배고픔이 아니라 알람 시간표대로 먹습니다.');
+  if(!d.h_ckd)N.push('어지럼·근육 경련이 있으면 나트륨·칼륨 부족을 의심하세요. 물은 식사 사이에 나눠 마십니다.')}
+ if(d.m_met)N.push('메트포르민: 식사와 함께 복용하고, 장기 복용 시 비타민 B12 혈액검사를 의사에게 요청하세요.'+(onGlp?' 메스꺼움·설사가 주사제와 겹치기 쉬워 증량 주에는 끼니를 더 작게 나눕니다.':''));
+ if(d.m_ster)N.push('스테로이드 장기 복용: 근손실·혈당 상승·부종·골손실 위험이 있습니다. 단백질을 올리고 근력운동을 꼭 하며, 탄수화물은 통곡물 위주로 끼니마다 고르게 나눕니다. 나트륨은 하루 2,000mg 미만으로 줄이고 짠 음식·빠른 탄수는 메뉴에서 뺐습니다. 칼슘·비타민 D를 챙기세요.');
+ if(d.m_ins&&onGlp)W.push('인슐린·설포닐우레아 + 주사제: 식사량이 크게 줄어 저혈당 위험이 더 큽니다. 처방 의사가 약 용량을 조정해야 합니다.');
+ if(d.m_diu&&onGlp)N.push('이뇨제 + 주사제: 구토·설사가 겹치면 탈수·전해질 이상이 생기기 쉽습니다. 소변 색과 어지럼을 확인하세요.');
+ if(d.m_ppi&&onGlp)N.push('위산억제제 + 주사제: 먹는 양이 줄어 B12·마그네슘·칼슘 부족이 겹칠 수 있습니다.');
+ if(d.m_ssri)N.push('항우울제·항정신병약: 약에 따라 식욕과 체중이 변할 수 있습니다. 2주 단위로 체중을 확인하며 조정합니다.');
+ if(d.h_dm)N.push('당뇨·전당뇨: 탄수화물은 끼니마다 고르게, 정제당 대신 통곡물·채소·콩류. 혈당강하제·인슐린 사용 중이면 감량 시 저혈당 위험이 있어 의사와 약 용량을 상의하세요.');
+ if(d.h_htn)N.push('고혈압: 나트륨 하루 2,000mg 미만(소금 5g), 국물·젓갈·가공육 줄이고 채소·과일로 칼륨 섭취. 신장 질환이 있으면 칼륨은 의사 지시를 따르세요.');
+ if(d.h_lipid)N.push('이상지질혈증: 포화지방은 총 칼로리 10% 미만, 튀김·가공육 줄이고 생선 주 2회, 식이섬유 충분히. 중성지방 치료 목적의 오메가-3는 처방용 하루 4g이므로 담당 의사와 상담하세요.');
+ Object.assign(o,{P,F,C,pk,pRange,fiber:Math.max(target/1000*14,onGlp&&(GR.ph==='w8'||GR.ph==='maint')?25:0),water:(d.m_qsy?0.5:0)+w*(onGlp?0.035:0.033)+((d.rtN||0)*(d.rtMin||0)+(d.caN||0)*(d.caMin||0))/60/7*0.6});
+ o.sched=schedule(d,o);
+ o.supp=supps(d,o,w,age);
+ return o;
+}
+
+function schedule(d,o){
+ let wk=hm(d.wake)??7,sl=hm(d.sleep)??23;if(sl<=wk)sl+=24;
+ const fixN=d.mealN?Math.max(2,Math.min(7,Math.round(+d.mealN))):0;
+ let n=o.target>=2800?5:o.target>=2000?4:3;if(o.minMode)n=Math.min(6,n+1);if(d.goal==='gain')n=Math.max(4,Math.min(6,n+1));
+ const first=wk+0.75,last=Math.max(sl-3,wk+0.75+1.5),gap=o.minMode?2.25:2.5;
+ const GRm=o.minMode&&o.GR?o.GR.mn:null;
+ if(fixN)n=fixN;else if(GRm){n=GRm[1];while(n>GRm[0]&&(last-first)/(n-1)<2.5)n--;while(n>3&&(last-first)/(n-1)<1.75)n--}else while(n>2&&(last-first)/(n-1)<gap)n--;
+ const fx=fixN||(GRm?n:0);
+ const meals=[];const cust=custom&&custom.length?custom:null;
+ if(cust)cust.forEach(c=>{let t=hm(c.time);if(t==null)return;if(t<wk-2)t+=24;meals.push({t,s:+c.s||1,tag:c.tag||'',raw:c.time})});
+ else for(let i=0;i<n;i++)meals.push({t:first+(last-first)*i/(n-1),s:1,tag:''});
+ const T0=hm(d.wtime);const dur=Math.max(d.rtN?(d.rtMin||0):0,d.caN?(d.caMin||0):0)/60;
+ if(!cust&&T0!=null&&dur>0){
+  let T=T0;if(T<wk)T+=24;
+  const post=T+dur+0.5;
+  if(fx){ // 끼니 수 고정(또는 주사제 규칙): 새 끼니를 만들지 않고 가까운 끼니를 운동 전·후로 옮김
+   let pm=null;for(const x of meals)if(x.t>=T-1&&(!pm||Math.abs(x.t-post)<Math.abs(pm.t-post)))pm=x;
+   if(!pm)pm=meals[meals.length-1];if(post<sl-0.25){pm.t=post;pm.tag='운동 후'}
+   const cand=meals.filter(x=>!x.tag&&x.t<T);let pre=cand.filter(x=>x.t>=T-3.5).sort((a,b)=>b.t-a.t)[0];
+   if(!pre&&cand.length&&n>=4){pre=cand.sort((a,b)=>b.t-a.t)[0];const prev=meals.filter(x=>x!==pre&&x.t<pre.t).sort((a,b)=>b.t-a.t)[0];const nt=Math.max(T-2,prev?prev.t+1.5:T-2);if(nt<T-0.75)pre.t=nt;else pre=null}
+   if(pre)pre.tag='운동 전';
+  }else{
+  let pi=meals.findIndex(x=>Math.abs(x.t-post)<=1.5);
+  if(pi>=0){meals[pi].t=post;meals[pi].tag='운동 후'}else if(post<sl-0.5)meals.push({t:post,s:0.6,tag:'운동 후'});
+  const pre=meals.filter(x=>!x.tag&&x.t<=T-1&&x.t>=T-3.5).sort((a,b)=>b.t-a.t)[0];
+  if(pre)pre.tag='운동 전';else if(T-1>wk)meals.push({t:T-1,s:0.4,tag:'운동 전 간식'});
+  }
+ }
+ const day=wk>=4&&wk<11&&d.job!=='night';
+ if(!cust&&day&&['office','student','service','labor','self'].includes(d.job)){const L=d.job==='labor'?12:12.5;const lm=meals.find(x=>!x.tag&&x.t>=10.5&&x.t<=15);if(lm&&!meals.some(x=>x.tag&&Math.abs(x.t-L)<1.5))lm.t=L}
+ meals.sort((a,b)=>a.t-b.t);
+ meals.forEach((x,i)=>{const ov=timeOv[i];if(ov){let t=hm(ov);if(t!=null){if(t<wk-2)t+=24;x.t=t;x.ov=true}}});
+ const wsum=(f)=>meals.reduce((a,x)=>a+f(x),0);
+ const night=x=>{const c=((x.t%24)+24)%24;return c<5};
+ const pw=x=>x.s, cw=x=>x.s*(x.tag?(o.minMode?2:1.5):1)*(night(x)?0.5:1), fw=x=>(d.m_orl||o.minMode)?x.s:x.s*(x.tag?0.5:1);
+ const ps=wsum(pw),cs=wsum(cw),fs=wsum(fw);
+ let k=0;const used=new Set();
+ return meals.map(x=>{const c=((x.t%24)+24)%24;k++;let nm=c>=5&&c<10.5?'아침':c<15?'점심':c<17.5?'간식':c<21.5?'저녁':'야간식';if(day&&['아침','점심','저녁'].includes(nm)){if(used.has(nm))nm='추가 식사';else used.add(nm)}if(!day)nm=`${k}번째 식사`;if(x.s<1&&!x.tag)nm='간식';
+  return{s:x.s,ov:!!x.ov,work:!!x.tag,time:x.ov?timeOv[k-1]:(x.raw||clock(x.t)),name:x.tag?x.tag:nm,tag:x.tag&&x.s>=1?nm:'',p:o.P*pw(x)/ps,c:o.C*cw(x)/cs,f:o.F*fw(x)/fs,night:night(x)}});
+}
+
+function supps(d,o,w,age){
+ const S=[];const rt=(d.rtN||0)>0;
+ if(rt&&!d.h_preg){S.push(d.h_ckd?['크레아틴','의사 확인 후에만','신장 질환자는 혈청 크레아티닌 수치 해석이 달라져 담당 의사 확인 필요','B']:['크레아틴 일수화물','하루 3–5g, 시간 무관 (매일)','근력·제지방 증가, 고령자 근감소 예방에도 효과'+(d.h_veg?'. 채식인은 근육 크레아틴이 낮아 효과가 더 큼':'')+(d.h_gi?'. 위장 불편 시 1–2g씩 나눠 섭취':''),'A'])}
+ if(o.P>130||d.h_veg||o.P/w>2.1)S.push([d.h_lact?'유청 분리 단백질(WPI) 또는 식물성 단백질':d.h_veg?'식물성 단백질 (완두·대두 혼합)':'유청 단백질','1회 25–40g, 단백질이 부족한 끼니나 운동 후',`하루 목표 ${r(o.P)}g을 음식만으로 채우기 어려울 때 보충`,'A']);
+ if(d.glp){if(!S.some(x=>x[0].includes('단백질')))S.push([d.h_lact?'유청 분리 단백질(WPI)':d.h_veg?'식물성 단백질':'유청 단백질','1회 20–30g, 식사량이 적은 끼니에',`GLP-1 사용 중 식사량이 줄어 단백질 ${r(o.P)}g을 음식만으로 채우기 어려움 — 마시는 단백질이 부담이 적음`,'A']);
+  S.push(['종합비타민·미네랄','하루 1정, 식사와 함께','섭취량 감소로 미량영양소 부족 위험 — GLP-1 공동 권고에서 결핍 예방을 우선 과제로 제시','B']);
+  S.push(['차전자피 (변비 시)','물 250ml 이상과 함께 3–5g부터','GLP-1 흔한 부작용인 변비 관리. 물 없이 먹으면 오히려 악화','C']);
+  if(o.minMode&&!d.h_ckd)S.push(['전해질 (나트륨·칼륨)',d.h_htn?'의사 확인 후, 저당 제품으로':'어지럼·쥐가 날 때 저당 전해질 1포','섭취량 감소·구토·설사로 전해질이 빠지기 쉬움'+(d.m_diu?' (이뇨제 복용 중이라 더 주의)':''),'C'])}
+ if(d.goal==='gain')S.push([d.h_lact?'직접 만드는 증량 쉐이크 (락토프리)':d.h_veg?'직접 만드는 증량 쉐이크 (두유)':'직접 만드는 증량 쉐이크',(d.h_lact?'락토프리 우유':d.h_veg?'두유':'우유')+' 300ml + 오트밀 40g + 바나나 1개 + 땅콩버터 1큰술 + '+(d.h_veg?'식물성':'유청')+' 단백질 1스쿱 ≈ 700kcal · 단백질 40g 안팎, 간식 끼니에','식사량을 늘리기 힘들 때 마시는 칼로리가 가장 쉬움. 시판 게이너는 당이 많은 제품이 있어 성분표 확인','B']);
+ if(d.m_orl)S.push(['종합비타민 (A·D·E·K 포함)','취침 전, 또는 오르리스타트 복용과 2시간 이상 간격','지용성 비타민 흡수가 줄어 보충 권장 (제품 설명서)','A']);
+ if(d.m_met)S.push(['비타민 B12','장기 복용 시 정기 혈액검사 후 의사 판단','메트포르민 장기 사용은 B12 결핍과 관련 (미국당뇨병학회 진료지침)','A']);
+ if(d.m_ppi)S.push(['B12·마그네슘·칼슘','칼슘은 구연산칼슘 형태로, 수치 확인 후 보충','위산 억제로 흡수 저하 — 담당 의사와 확인','B']);
+ if(d.m_ster)S.push(['칼슘 + 비타민 D','의사 지시 용량','장기 스테로이드는 골손실·근손실 위험. 높은 단백질과 근력운동 병행','A']);
+ if(d.m_qsy)S.push(['수분','하루 2.5L 이상','토피라메이트 성분의 신장결석 위험 감소','A']);
+ if(age>=75||d.h_preg||d.h_dm)S.push(['비타민 D','하루 800–2,000 IU (의사와 용량 확인)',age>=75?'75세 이상: 내분비학회 2024 경험적 보충 권고':d.h_preg?'임신: 경험적 보충 권고 대상 (산부인과 확인)':'전당뇨: 경험적 보충 권고 대상 (당뇨 진단자는 의사 확인)','A']);
+ else if(d.h_bone)S.push(['칼슘 + 비타민 D','식사로 칼슘 1,000–1,200mg을 우선, 부족분만 보충','골다공증·골감소: 치료제와 함께 의사가 용량 결정. 근력운동·충분한 단백질 병행','A']);
+ else if(d.h_indoor)S.push(['비타민 D','식이 권장량 수준(하루 400–800 IU) 이내','햇빛 노출이 적어도 75세 미만 건강 성인은 고용량·혈액검사를 일상적으로 권하지 않음 (내분비학회 2024)','B']);
+ if(d.h_lipid||d.h_joint||(d.h_veg&&rt))S.push([d.h_veg?'오메가-3 (조류 유래 EPA·DHA)':'오메가-3 (EPA+DHA)','하루 EPA+DHA 1–2g, 식사와 함께',(d.h_lipid?'일반 보충제 1–2g은 보조 수준. 중성지방 치료 목적은 처방용 오메가-3 하루 4g(의사 처방) — 담당 의사와 상담. ':'')+(d.h_joint?'관절·재활 염증 관리 보조. ':'')+(d.h_anticoag?'항응고제 복용 중: 출혈 위험, 반드시 의사 확인':''),'B']);
+ if(d.h_anemia)S.push(['철분','혈액검사(헤모글로빈·페리틴) 후 의사 지시대로','결핍 확인 없이 철분을 보충하지 않음. 과잉 시 간·위장 부담. 확인되면 비타민 C와 함께, 커피·차·칼슘과 2시간 간격','A']);
+ if(d.h_veg)S.push(['비타민 B12','하루 25–100µg 또는 주 2회 1,000µg','비건은 식품으로 섭취 불가 — 필수 보충','A']);
+ if(d.h_joint)S.push(['콜라겐 펩타이드 + 비타민 C','재활 운동 30–60분 전 콜라겐 10–15g + 비타민 C 50mg','건·인대 재활 보조 — 예비 근거, 운동 부하가 핵심','C']);
+ const stim=d.m_phen||d.m_qsy||d.m_con;
+ if(stim&&rt)S.push(['카페인·부스터','피하거나 커피 1잔 이하','식욕억제제와 겹치면 심박·혈압 상승, 불면','A']);
+ else if(rt&&!d.h_htn&&!d.h_sleep&&!d.h_preg){const T=hm(d.wtime);if(T==null||T<16)S.push(['카페인 (선택)',`운동 30–60분 전 ${r(3*w,10)}–${r(4*w,10)}mg`,'수행능력 향상. 취침 8시간 이내에는 피하기','A'])}
+ else if(rt&&(d.h_htn||d.h_sleep))S.push(['카페인·부스터','피하거나 하루 200mg 이하',d.h_htn?'고혈압: 혈압 상승 우려':'수면 문제: 회복 저하','B']);
+ if(d.h_thy)S.push(['갑상선 약 복용 시 주의','레보티록신은 아침 공복에 물과 복용 → 식사·커피는 30–60분 뒤, 칼슘·철분·제산제·유제품·단백질 쉐이크는 4시간 간격','흡수 방해로 약효가 떨어질 수 있음. 요오드 고용량 보충 금지','A']);
+ if(d.h_anticoag)S.push(['항응고제 복용 시 주의','녹색 잎채소 섭취량을 매주 비슷하게 유지','와파린은 비타민 K 섭취 변동에 영향. 오메가-3·고용량 비타민 E·은행잎 추출물은 의사 확인','A']);
+ if(!S.length)S.push(['추가 보충제 없음','식단으로 충분','현재 정보로는 필수 보충제가 없습니다','—']);
+ return S;
+}
+
+function jobNotes(d){
+ const J={office:[(d.goal==='bulk'||d.goal==='gain')?'점심과 저녁 사이 공백이 길면 오후 간식(그릭요거트·쉐이크 등)으로 칼로리를 채웁니다.':'점심 이후 오후 간식(그릭요거트·삶은 달걀 등)으로 저녁 과식을 막습니다.','퇴근 후 운동이면 오후 4–5시 간식을 운동 전 끼니로 씁니다.'],
+ student:['급식·학식은 단백질 반찬을 먼저 챙기고 밥 양으로 칼로리를 조절합니다.','시험 기간 야식은 단백질 위주 소량으로.'],
+ service:['근무 중 식사 시간이 불규칙하므로 휴대 간식(단백질 음료·견과·바나나)을 준비합니다.','서서 일하는 시간이 길어 수분 섭취를 근무 중 1시간마다 나눠서.'],
+ self:['하루 두 끼는 시간을 고정(앵커 식사)하고 나머지는 단백질 음료로 유연하게 채웁니다.','배달 음식은 단백질 메인 + 밥 반 공기 기준으로 주문합니다.'],
+ shift:['야간 근무일에는 근무 시작 전에 주 식사를, 00–06시에는 단백질 위주 소량 간식만 먹습니다.','퇴근 후 취침 전에는 소화가 쉬운 가벼운 식사. 근무조가 바뀌면 시간표를 다시 계산합니다.'],
+ night:['기상 직후와 출근 전 두 끼에 칼로리를 몰고, 새벽 00–06시에는 단백질 위주로 가볍게.','퇴근 후 아침 햇빛을 피하고(선글라스) 바로 잘 수 있게 가벼운 식사로 마무리.'],
+ labor:['활동량이 커서 탄수화물 비중이 높습니다. 도시락·주먹밥으로 오전 새참을 챙기세요.','여름철 땀 손실이 크면 물과 함께 전해질(나트륨) 보충.']};
+ return J[d.job];
+}
+
+function render(){
+ applyOrigin();applyOver();
+ let o;try{o=calc()}catch(e){console.error(e);return}
+ const d=o.d,w=d.wt||70;
+ $('slipName').textContent=`${d.name||'회원'} · ${GOAL[d.goal]} · ${JOB[d.job][1]}`+(d.glp?` · ${GLPN[d.glp]} ${GLPP[d.glpPh]}`:'');
+ $('kcal').textContent=fmt(o.target);
+ const pct=(o.rateWk/w*100);
+ $('rateLine').innerHTML=o.rateWk===0?'유지 칼로리로 구성':`예상 변화 주 <b class="num">${o.rateWk>0?'+':''}${o.rateWk.toFixed(2)}kg</b> (체중의 ${pct.toFixed(2)}%)`+(o.weeksTo?` · 목표까지 약 <b class="num">${o.weeksTo}주</b>`:'')+(o.plateau?` · 이 섭취량이면 약 <b class="num">${o.plateau.toFixed(1)}kg</b>에서 정체 예상`:'')+`<br><span style="font-size:13px;color:var(--mute)">체중 1kg 변화 ≈ ${fmt(o.rho0)}kcal (체지방 ${o.bfPct.toFixed(0)}%${o.bfEst?' 추정':''} 기준) · 체중 변화에 따른 소비량 변화를 주 단위로 반영</span>`+(o.minMode?'<br><b style="color:var(--acc)">최소 섭취 목표</b> · 약효로 덜 먹게 되어도 이 아래로 내려가지 않게':'');
+ const parts=[['기초대사',o.bmr,'#3b3f46'],['생활활동',o.neat,'#7a8089'],['웨이트',o.rtK,'#2f6fde'],['유산소',o.caK,'#5aa0f0']];
+ const tot=Math.max(o.tdee,o.target);
+ $('ebar').innerHTML=parts.map(([n,x,c])=>x>1?`<div style="width:${x/tot*100}%;background:${c}">${x/tot>0.12?fmt(x):''}</div>`:'').join('')+(o.adj>1?`<div style="width:${o.adj/tot*100}%;background:var(--acc)">+${fmt(o.adj)}</div>`:'');
+ $('elegend').innerHTML=parts.map(([n,x,c])=>`<span><i style="background:${c}"></i>${n} ${fmt(x)}</span>`).join('')+`<span>유지 ${fmt(o.tdee)} → ${o.adj<0?'결손':'잉여'} <b style="color:var(--acc)">${o.adj<0?'':'+'}${fmt(o.adj)}</b></span>`;
+ const mk=[['단백질',o.P,4,'var(--p)',`${(o.P/w).toFixed(1)} g/kg`],['탄수화물',o.C,4,'var(--c)',`${(o.C/w).toFixed(1)} g/kg`],['지방',o.F,9,'var(--f)',`${(o.F/w).toFixed(1)} g/kg`]];
+ $('macros').innerHTML=mk.map(([n,g,k,c,s])=>`<div class="mrow"><span>${n}</span><div class="bar"><div style="width:${g*k/o.target*100}%;background:${c}"></div></div><span class="v num">${fmt(g)}g · ${r(g*k/o.target*100)}%</span></div>`).join('');
+ $('kv').innerHTML=[['기초대사량',fmt(o.bmr)+' kcal',o.method],['유지 칼로리',fmt(o.tdee)+' kcal',`활동계수 ${o.fac.toFixed(2)} + 운동 ${fmt(o.eat)}`],['단백질 기준',`${o.pk.toFixed(1)} g/kg`,`범위 ${o.pRange}`+(o.refW!==w?` · 기준체중 ${o.refW.toFixed(1)}kg`:'')],['식이섬유 · 물',`${r(o.fiber)}g · ${o.water.toFixed(1)}L`,'1,000kcal당 14g']].map(([a,b,c])=>`<div><small>${a}</small><strong class="num">${b}</strong><small>${c}</small></div>`).join('');
+ $('warns').innerHTML=o.W.map(x=>`<li>${x}</li>`).join('');
+ {const A=[];if(o.GR){A.push(`${GLPN[d.glp]} · ${o.GR.label}${o.GR.up?' · 증량 주':''}`,`칼로리: 유지 ${fmt(o.tdee)}kcal의 ${Math.round(o.target/o.tdee*100)}% (규칙 ${Math.round(o.GR.k[0]*100)}–${Math.round(o.GR.k[1]*100)}%, 하한 ${d.sex==='m'?'1,500':'1,200'}kcal)`,`단백질: ${o.pk.toFixed(1)} g/kg × ${o.refW.toFixed(1)}kg = ${fmt(o.P)}g · 끼니당 약 ${fmt(o.P/o.sched.length)}g`,`끼니: 하루 ${o.sched.length}회 (규칙 ${o.GR.mn[0]===o.GR.mn[1]?o.GR.mn[0]:o.GR.mn[0]+'–'+o.GR.mn[1]}회) · 탄수화물은 운동 전후 집중 · 지방 ${Math.round(o.GR.fat*100)}% 이하`)}
+  else if(d.glp)A.push(`${GLPN[d.glp]} 중단 후: 유지에 가까운 칼로리 · 높은 단백질 · 근력운동 유지`);
+  const MX={m_met:'메트포르민 → B12 검사·보충 검토, 식사와 함께 복용',m_ster:'스테로이드 → 단백질 상향, 짠 음식·빠른 탄수 제외, 칼슘·비타민 D',m_sglt:'SGLT2 억제제 → 탄수화물 130g 이상 유지',m_ins:'인슐린·설포닐우레아 → 저혈당 주의 (의사 용량 조정)',m_ppi:'위산억제제 → B12·마그네슘·칼슘',m_diu:'이뇨제 → 수분·전해질',m_orl:'오르리스타트 → 지방 30% 이하',m_phen:'펜터민 → 단백질 끼니 먼저, 카페인 제한',m_qsy:'큐시미아 → 물 2.5L 이상, 케토 금지',m_con:'콘트라브 → 고지방 식사와 함께 복용 금지',m_ssri:'항우울제·항정신병약 → 2주 단위 체중 확인'};
+  ALLM.forEach(([id])=>{if(d[id])A.push(MX[id])});
+  $('rxAdj').hidden=!A.length;$('rxAdj').innerHTML=A.length?'<li><b>약물 연동 조정</b> · 약 종류·용량은 처방 의사가 정합니다</li>'+A.map(x=>`<li>${x}</li>`).join(''):''}
+ const R=rng(seed*7919),ex=excl(),ao=$('autoOff').checked;lastSched=o.sched;
+ dayUsed=new Set();o.menus=o.sched.map((x,i)=>buildMenu(x,d,R,ex,pins[i],ao||frozen[i]));lastMenus=o.menus;
+ const lost=Object.keys(pins).filter(k=>+k>=o.sched.length&&pins[k].length);if(lost.length)o.W.push('시간표 끼니 수가 줄어 직접 넣어둔 음식 일부가 표시되지 않습니다. 끼니 수가 돌아오면 다시 보입니다.');
+ const mtxt=(m,i)=>m.it.map(([f,g,k],j)=>`<span class="${k!==undefined?'pin':''}" data-dm="${i}" data-dj="${j}" title="끌어서 다른 끼니로 옮기기"><button type="button" class="ed" data-m="${i}" data-j="${j}" data-k="${k??''}" title="눌러서 양 바꾸기">${f.n} ${g}g</button>${qty(f,g)}<button type="button" class="rm" data-m="${i}" data-j="${j}" data-k="${k??''}" aria-label="${f.n} 빼기">×</button></span>`).join('<span class="sep">+</span>')+(()=>{const x=o.sched[i],gp=[x.p-m.t[1],x.c-m.t[2],x.f-m.t[3]],sg=v=>(v>0?'+':'')+r(v);
+  const gap=gp.some(v=>Math.abs(v)>=8)?` · <b style="color:var(--acc)">목표까지 단 ${sg(gp[0])} · 탄 ${sg(gp[1])} · 지 ${sg(gp[2])}g</b>`:'';
+  return m.it.length?`<span class="tot">합계 ${fmt(m.t[0])}kcal · 단 ${r(m.t[1])} · 탄 ${r(m.t[2])} · 지 ${r(m.t[3])}g${gap}</span>`:`<span class="tot">비어 있음 · 이 끼니 목표 단 ${r(x.p)} · 탄 ${r(x.c)} · 지 ${r(x.f)}g</span>`})();
+ $('sched').innerHTML=o.sched.map((x,i)=>`<li><span class="tcol"><button type="button" class="tm${x.ov?' ov':''}" data-m="${i}" title="눌러서 시간 바꾸기">${x.time}</button><button type="button" class="slotX slotDel" data-m="${i}" aria-label="${x.time} ${x.name} 시간대 삭제">× 시간대 삭제</button></span><span>${x.name}${x.tag?`<span class="tag">${x.tag}</span>`:''}${x.night?'<span class="tag">야간 · 가볍게</span>':''}${frozen[i]?'<span class="tag">직접 구성</span>':''}</span><div class="menu">${mtxt(o.menus[i],i)}${(supp[i]||[]).length?`<div class="supps">${supp[i].map((s,k)=>`<span class="supp"><i>영양제</i>${escS(suppTxt(s))}<button type="button" class="srm" data-m="${i}" data-k="${k}" aria-label="${escS(s.n)} 빼기">×</button></span>`).join('')}</div>`:''}<br><button type="button" class="addm" data-m="${i}">+ 음식 넣기</button> <button type="button" class="addm addSupp" data-m="${i}">+ 영양제 넣기</button>${frozen[i]?` <button type="button" class="addm undo" data-m="${i}">자동 추천으로 되돌리기</button>`:''}${x.ov?` <button type="button" class="addm tmr" data-m="${i}">자동 시간으로</button>`:''}</div></li>`).join('');
+ {const tot={};o.sched.forEach((x,i)=>(supp[i]||[]).forEach(s=>{const k=s.n+'|'+(s.u||'');const a=parseFloat(s.a);tot[k]=tot[k]||{n:s.n,u:s.u||'',a:0,cnt:0,num:true};tot[k].cnt++;if(isFinite(a))tot[k].a+=a;else tot[k].num=false}));const T=Object.values(tot);
+  $('suppSum').hidden=!T.length;$('suppSum').innerHTML=T.length?'<b>하루 영양제 합계</b> '+T.map(t=>`<span class="supp"><i>영양제</i>${escS(t.n)}${t.num&&t.a?' '+(Math.round(t.a*10)/10).toLocaleString('ko-KR')+escS(t.u):''}${t.cnt>1?' ('+t.cnt+'회)':''}</span>`).join(' '):''}
+ renderFoods(d);$('warns').innerHTML=o.W.map(x=>`<li>${x}</li>`).join('');$('slotReset').hidden=!custom;$('slotNote').hidden=!custom;
+ $('jobNotes').innerHTML=[...jobNotes(d),...o.N].map(x=>`<li>${x}</li>`).join('');
+ $('supp').innerHTML=o.supp.map(s=>`<tr><td><b>${s[0]}</b></td><td>${s[1]}</td><td>${s[2]}</td><td class="grade">${s[3]}</td></tr>`).join('');
+ const filled=o.menus.length&&o.menus.every(m=>m.it.length),act=o.menus.reduce((t,m)=>t.map((v,i)=>v+m.t[i]),[0,0,0,0]),useAct=filled;
+ const gap=act[0]-o.target,off=filled&&Math.abs(gap)>=100;
+ { const g4=[['열량',act[0],o.target,'kcal',50],['단백질',act[1],o.P,'g',5],['탄수화물',act[2],o.C,'g',5],['지방',act[3],o.F,'g',3]];
+  $('gapBody').innerHTML=g4.map(([n,a,t,u,tol])=>{const dd=t-a,ok=Math.abs(dd)<tol;return `<div class="gr"><span>${n}</span><span class="${ok?'ok':dd>0?'lack':'over'}">${ok?'충족':dd>0?`${fmt(dd)}${u} 부족`:`${fmt(-dd)}${u} 초과`}</span></div><div class="gs">식단 ${fmt(a)} / 목표 ${fmt(t)}${u}</div>`}).join('') }
+ { const kw=$('kakaoWarn');
+  if(off){const dP=act[1]-o.P,dC=act[2]-o.C,dF=act[3]-o.F,sg=v=>Math.abs(v)<3?'적정':`${fmt(Math.abs(v))}g ${v<0?'부족':'초과'}`;
+   kw.innerHTML=`식단 합계 <b>${fmt(act[0])}kcal</b>가 목표 ${fmt(o.target)}kcal보다 <b>${fmt(Math.abs(gap))}kcal ${gap<0?'적습니다':'많습니다'}</b> (단백질 ${sg(dP)} · 탄수 ${sg(dC)} · 지방 ${sg(dF)}). 아래 메시지에는 식단 합계를 적었고, 목표 기준으로 계산한 예상 속도는 맞지 않아 뺐습니다. 위 시간표에서 "목표까지"가 빨갛게 표시된 끼니를 채우면 이 경고가 사라집니다.`;kw.hidden=false}
+  else kw.hidden=true }
+ const L=[];
+ L.push(`[${d.name||'회원'}님 맞춤 식단]`,`목표: ${GOAL[d.goal]}${d.tw?` / ${w}kg → ${d.tw}kg`:''}`,``,
+ `하루 섭취: ${fmt(useAct?act[0]:o.target)} kcal${o.minMode?' (최소 이만큼은 드세요)':''}`,`단백질 ${fmt(useAct?act[1]:o.P)}g / 탄수화물 ${fmt(useAct?act[2]:o.C)}g / 지방 ${fmt(useAct?act[3]:o.F)}g`,`물 ${o.water.toFixed(1)}L, 식이섬유 ${r(o.fiber)}g 이상`);
+ if(o.rateWk!==0&&!off)L.push(`예상 속도: 주 ${o.rateWk>0?'+':''}${o.rateWk.toFixed(2)}kg${o.weeksTo?` (약 ${o.weeksTo}주)`:''}${o.plateau?` (이 섭취량이면 약 ${o.plateau.toFixed(1)}kg에서 정체, 2주마다 재조정)`:''}`);
+ L.push(``,`[식사 시간]`,...o.sched.map((x,i)=>`${x.time} ${x.name}\n  → ${o.menus[i].it.length?o.menus[i].it.map(([f,g])=>`${f.n} ${g}g`).join(' + '):`단백질 ${r(x.p)}g · 탄수 ${r(x.c)}g · 지방 ${r(x.f)}g 맞춰 자유 구성`}`+((supp[i]||[]).length?`\n  + 영양제: ${supp[i].map(suppTxt).join(', ')}`:'')));
+ const sp=o.supp.filter(s=>s[3]!=='—');if(sp.length)L.push(``,`[영양제 권장]`,...sp.map(s=>`· ${s[0]}: ${s[1]}`));
+ if(o.GR)L.push(``,`[주사제 기간 식사 요령]`,`· 배고프지 않아도 시간표대로, 단백질 먼저 → 채소 → 탄수화물`,`· 천천히 먹고 배부르면 바로 멈추기, 튀김·기름진 음식 피하기`,`· 물은 식사 사이에 나눠서 하루 ${o.water.toFixed(1)}L`);
+ L.push(``,`※ 질환·복용 약이 있으면 담당 의사와 먼저 상의해 주세요. 2주 뒤 체중·컨디션 보고 조정합니다.`);
+ lastAutoKakao=L.join('\n');renderPlans();renderMove();
+ if(kakaoEdited!=null&&kakaoBase!=null&&kakaoBase!==lastAutoKakao){const mg=merge3(kakaoBase,kakaoEdited,lastAutoKakao);kakaoEdited=mg===lastAutoKakao?null:mg}
+ kakaoBase=kakaoEdited==null?null:lastAutoKakao;
+ if(kakaoEdited==null)$('kakao').value=lastAutoKakao;
+ else if($('kakao').value!==kakaoEdited)$('kakao').value=kakaoEdited;
+ $('kakaoReset').hidden=kakaoEdited==null;
+ kakaoStateUpd();
+ try{localStorage.setItem('dietrx_last',JSON.stringify(snap()))}catch(e){}persist();
+}
+
+const IDS=()=>[...document.querySelectorAll('#f input,#f select,select.org')].map(e=>e.id).filter(id=>id&&!/^ib/.test(id));
+function snap(){const s={};IDS().forEach(id=>{const e=$(id);s[id]=e.type==='checkbox'?e.checked:e.value});s.__pins=JSON.stringify(pins);s.__frozen=JSON.stringify(frozen);s.__time=JSON.stringify(timeOv);s.__custom=custom?JSON.stringify(custom):'';s.__auto=$('autoOff').checked;s.__supp=JSON.stringify(supp);if(kakaoEdited!=null){s.__kakao=kakaoEdited;s.__kakaoBase=kakaoBase}return s}
+function load(s){if(!s)return;try{supp=JSON.parse(s.__supp||'{}')}catch(e){supp={}}try{pins=JSON.parse(s.__pins||'{}');frozen=JSON.parse(s.__frozen||'{}');timeOv=JSON.parse(s.__time||'{}');custom=s.__custom?JSON.parse(s.__custom):null}catch(e){pins={};frozen={};timeOv={};custom=null}$('autoOff').checked=!!s.__auto;kakaoEdited=typeof s.__kakao==='string'?s.__kakao:null;kakaoBase=typeof s.__kakaoBase==='string'?s.__kakaoBase:null;if(!('mealN' in s))$('mealN').value='';IDS().forEach(id=>{if(id in s){const e=$(id);if(e.type==='checkbox')e.checked=!!s[id];else e.value=s[id]}});if(s.glpPh==='titr')$('glpPh').value='w4';else if(!$('glpPh').value)$('glpPh').value='w0';render()}
+function members(){try{return JSON.parse(localStorage.getItem('dietrx_members')||'{}')}catch(e){return{}}}
+function fillList(){const M=members();$('memberList').innerHTML='<option value="">저장된 회원 불러오기</option>'+Object.keys(M).sort().map(n=>`<option>${n.replace(/</g,'&lt;')}</option>`).join('')}
+$('saveBtn').addEventListener('click',()=>{const M=members();const n=($('name').value||'회원').trim();M[n]=snap();try{localStorage.setItem('dietrx_members',JSON.stringify(M))}catch(e){}fillList();$('memberList').value=n});
+$('delBtn').addEventListener('click',()=>{const n=$('memberList').value;if(!n)return;const M=members();delete M[n];try{localStorage.setItem('dietrx_members',JSON.stringify(M))}catch(e){}fillList()});
+$('memberList').addEventListener('change',e=>{const M=members();if(M[e.target.value])load(M[e.target.value])});
+$('kakao').addEventListener('input',()=>{const v=$('kakao').value;if(kakaoEdited==null)kakaoBase=lastAutoKakao;kakaoEdited=v===lastAutoKakao?null:v;if(kakaoEdited==null)kakaoBase=null;$('kakaoReset').hidden=kakaoEdited==null;
+ kakaoStateUpd();
+ try{localStorage.setItem('dietrx_last',JSON.stringify(snap()))}catch(e){}persist();});
+$('kakaoReset').addEventListener('click',()=>{kakaoEdited=null;kakaoBase=null;render();toast('자동 문구로 다시 만들었습니다')});
+function kakaoStateUpd(){$('kakaoState').innerHTML=kakaoEdited==null?'아래 문구를 직접 고칠 수 있습니다. 고친 내용은 유지되고, 식단·목표가 바뀌면 나머지 부분은 자동으로 새로 반영됩니다.':'<b style="color:var(--acc)">직접 고친 문구입니다.</b> 고친 내용은 그대로 두고, 식단·목표가 바뀌면 그 부분은 자동으로 새로 반영됩니다. 직접 고친 줄과 바뀐 식단이 같은 줄이면 새 식단이 우선합니다.'}
+// 줄 단위 3-way 병합: base(고칠 때의 자동 문구) → mine(직접 고친 문구), base → next(새 자동 문구)
+function lcsPairs(A,B){const n=A.length,m=B.length,T=Array.from({length:n+1},()=>new Int16Array(m+1));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)T[i][j]=A[i]===B[j]?T[i+1][j+1]+1:Math.max(T[i+1][j],T[i][j+1]);
+ const P=[];let i=0,j=0;while(i<n&&j<m){if(A[i]===B[j]){P.push([i,j]);i++;j++}else if(T[i+1][j]>=T[i][j+1])i++;else j++}return P}
+function merge3(base,mine,next){const B=base.split('\n'),M=mine.split('\n'),N=next.split('\n');
+ const bn=new Array(B.length).fill(-1);lcsPairs(B,N).forEach(([i,j])=>bn[i]=j);
+ const H=[];let pi=0,pj=0;for(const [i,j] of [...lcsPairs(B,M),[B.length,M.length]]){if(i>pi||j>pj)H.push({a:pi,b:i,lines:M.slice(pj,j)});pi=i+1;pj=j+1}
+ const anchor=a=>{for(let k=a-1;k>=0;k--)if(bn[k]>=0)return bn[k]+1;return 0};
+ const ops=[];
+ for(const h of H){
+  if(h.a===h.b){ops.push({s:anchor(h.a),e:anchor(h.a),lines:h.lines});continue}
+  let ok=true;for(let k=h.a;k<h.b;k++){if(bn[k]<0||(k>h.a&&bn[k]!==bn[k-1]+1)){ok=false;break}}
+  if(ok)ops.push({s:bn[h.a],e:bn[h.b-1]+1,lines:h.lines});
+  else{const extra=h.lines.filter(l=>!B.includes(l)&&!N.includes(l)&&!/^\s*→|^\d{1,2}:\d{2}\s|kcal|단백질|탄수화물|지방/.test(l));if(extra.length){const e=anchor(h.b);ops.push({s:e,e:e,lines:extra})}}}
+ ops.sort((x,y)=>y.s-x.s||y.e-x.e);const out=N.slice();for(const o of ops)out.splice(o.s,o.e-o.s,...o.lines);return out.join('\n')}
+$('copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('kakao').value);$('copyMsg').textContent='복사했습니다'}catch(e){$('kakao').select();$('copyMsg').textContent='텍스트를 선택했습니다. 길게 눌러 복사하세요'}});
+$('f').addEventListener('input',render);$('f').addEventListener('change',render);$('f').addEventListener('submit',e=>e.preventDefault());
+$('fcat').innerHTML+=CATS.map((c,i)=>`<option value="${i}">${c}</option>`).join('');
+let drag=null;
+function moveFood(om,j,m){if(m<0||m===om)return;const it=(lastMenus[om]||{}).it||[];if(!it[j])return;const nm=it[j][0].n,g=it[j][1];
+ if(!frozen[om]){pins[om]=it.map(([f,gg])=>({n:f.n,g:gg}));frozen[om]=true}
+ pins[om].splice(j,1);
+ if(!frozen[m]){pins[m]=((lastMenus[m]||{}).it||[]).map(([f,gg])=>({n:f.n,g:gg}));frozen[m]=true}
+ (pins[m]=pins[m]||[]).push({n:nm,g});render();const x=lastSched[m];toast(`${nm} ${g}g을(를) ${x?x.time+' '+x.name:''}(으)로 옮겼습니다`)}
+const clrDrop=keep=>document.querySelectorAll('#sched li.dropon').forEach(x=>x!==keep&&x.classList.remove('dropon'));
+let suppressClick=false;
+const liAt=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest('#sched > li'):null};
+$('sched').addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0)return;const s=e.target.closest('[data-dm]');if(!s||e.target.closest('.rm'))return;drag={m:+s.dataset.dm,j:+s.dataset.dj,x:e.clientX,y:e.clientY,el:s,on:false,ghost:null}});
+document.addEventListener('pointermove',e=>{const d=drag;if(!d)return;
+ if(!d.on){if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<6)return;d.on=true;const g=d.el.cloneNode(true);g.style.cssText='position:fixed;z-index:40;pointer-events:none;opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.3);background:var(--paper);padding:4px 8px;border-radius:6px;white-space:nowrap;font-size:14px';document.body.appendChild(g);d.ghost=g;d.el.style.opacity='.4';document.body.style.userSelect='none';document.body.style.cursor='grabbing'}
+ e.preventDefault();d.ghost.style.left=(e.clientX+12)+'px';d.ghost.style.top=(e.clientY+8)+'px';const li=liAt(e.clientX,e.clientY);clrDrop(li);if(li)li.classList.add('dropon')});
+document.addEventListener('pointerup',e=>{const d=drag;if(!d)return;drag=null;if(!d.on)return;d.ghost.remove();d.el.style.opacity='';document.body.style.userSelect='';document.body.style.cursor='';
+ const li=liAt(e.clientX,e.clientY);clrDrop(null);suppressClick=true;setTimeout(()=>{suppressClick=false},0);if(li)moveFood(d.m,d.j,[...$('sched').children].indexOf(li))});
+$('sched').addEventListener('click',e=>{if(suppressClick){e.stopImmediatePropagation();e.preventDefault()}},true);
+$('reroll').addEventListener('click',()=>{seed++;render()});
+let rxPrev=null;
+$('rxGo').addEventListener('click',()=>{rxPrev=snap();$('mealN').value='';custom=null;timeOv={};pins={};frozen={};seed++;render();$('rxUndo').hidden=false;
+ const o=calc();const msg=o.GR?`${GLPN[o.d.glp]} ${o.GR.label} 기준으로 ${fmt(o.target)}kcal(유지의 ${Math.round(o.target/o.tdee*100)}%), 단백질 ${fmt(o.P)}g(${o.pk.toFixed(1)} g/kg), 하루 ${o.sched.length}끼로 다시 짰습니다.`:o.d.glp?'주사제 중단 후 기준(유지에 가까운 칼로리·높은 단백질)으로 다시 짰습니다.':'선택한 약 기준으로 수치와 주의사항을 다시 짰습니다.';
+ $('rxMsg').textContent=msg+' 식사 횟수는 자동으로 돌리고, 직접 넣은 음식과 시간 수정은 초기화했습니다.';toast('AI식단 설정을 적용했습니다');document.querySelector('.slip').scrollIntoView({block:'start'})});
+$('rxUndo').addEventListener('click',()=>{if(!rxPrev)return;load(rxPrev);rxPrev=null;$('rxUndo').hidden=true;$('rxMsg').textContent='설정 전으로 되돌렸습니다'});
+$('gapMin').addEventListener('click',()=>{const m=$('gapBox').classList.toggle('min');$('gapMin').textContent=m?'+':'–';try{localStorage.setItem('dietrx_gapmin',m?'1':'')}catch(e){}});
+try{if(localStorage.getItem('dietrx_gapmin')){$('gapBox').classList.add('min');$('gapMin').textContent='+'}}catch(e){}
+{/* 식사 시간표 구역이 화면에 있을 때만 보이기 + 머리를 끌어서 옮기기 */
+ const box=$('gapBox'),sec=$('sched').closest('section');
+ if(sec&&'IntersectionObserver' in window){const io=new IntersectionObserver(es=>{for(const e of es)box.classList.toggle('away',!e.isIntersecting)},{rootMargin:'-80px 0px -80px 0px'});io.observe(sec);box.classList.add('away')}
+ const clamp=(x,y)=>{const r=box.getBoundingClientRect();return [Math.min(Math.max(4,x),innerWidth-r.width-4),Math.min(Math.max(4,y),innerHeight-Math.min(r.height,60)-4)]};
+ const place=(x,y)=>{[x,y]=clamp(x,y);box.style.left=x+'px';box.style.top=y+'px';box.style.right='auto';box.style.bottom='auto';box.style.transform='none';return [x,y]};
+ try{const p=JSON.parse(localStorage.getItem('dietrx_gappos')||'null');if(p)requestAnimationFrame(()=>place(p.x,p.y))}catch(e){}
+ let dr=null;const gh=box.querySelector('.gh');
+ gh.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=box.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top};gh.setPointerCapture(e.pointerId);box.classList.add('drag');e.preventDefault()});
+ gh.addEventListener('pointermove',e=>{if(dr)place(e.clientX-dr.dx,e.clientY-dr.dy)});
+ const end=e=>{if(!dr)return;dr=null;box.classList.remove('drag');const r=box.getBoundingClientRect();try{localStorage.setItem('dietrx_gappos',JSON.stringify({x:r.left,y:r.top}))}catch(err){}};
+ gh.addEventListener('pointerup',end);gh.addEventListener('pointercancel',end);
+ gh.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;box.removeAttribute('style');try{localStorage.removeItem('dietrx_gappos')}catch(err){}});
+ addEventListener('resize',()=>{if(box.style.left){const r=box.getBoundingClientRect();place(r.left,r.top)}});
+}
+$('autoOff').addEventListener('change',render);
+document.querySelectorAll('select.org').forEach(s=>s.addEventListener('change',render));
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+const shCalc=()=>{if(!shFood)return;const g=parseFloat($('shG').value)||0,f=shFood;$('shInfo').textContent=`${g}g = ${fmt(f.k*g/100)}kcal · 단백질 ${(f.p*g/100).toFixed(1)}g · 탄수 ${(f.cb*g/100).toFixed(1)}g · 지방 ${(f.f*g/100).toFixed(1)}g${qty(f,g).replace(/<[^>]+>/g,'')}`};
+function openSheet(f){shFood=f;$('shName').textContent=f.n;$('shPer').textContent=`100g당 ${f.k}kcal`;
+ $('shMeal').innerHTML=lastSched.map((x,i)=>`<option value="${i}">${x.time} ${x.name}</option>`).join('');
+ if(pickMeal!=null&&pickMeal<lastSched.length)$('shMeal').value=pickMeal;
+ $('shG').value=f.uG||100;editCtx=null;$('shAdd').textContent='이 시간대에 넣기';shCalc();$('sheet').hidden=false;$('shG').focus()}
+
+let eFood=null;
+function openEdit(f){eFood=f;$('eName').textContent=f.n;$('eP').value=f.p;$('eC').value=f.cb;$('eF').value=f.f;$('eK').value=f.k;$('eUN').value=f.uN||'';$('eUG').value=f.uG||'';$('eReset').hidden=!f.edited;$('sheet').hidden=true;$('esheet').hidden=false;$('eP').focus()}
+const eAuto=()=>{const p=+$('eP').value||0,c=+$('eC').value||0,fa=+$('eF').value||0;$('eK').value=Math.round(p*4+c*4+fa*9)};
+['eP','eC','eF'].forEach(id=>$(id).addEventListener('input',eAuto));
+$('eX').addEventListener('click',()=>{$('esheet').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('esheet').hidden=true});
+$('eOk').addEventListener('click',()=>{if(!eFood)return;const num=id=>Math.max(0,parseFloat($(id).value)||0);
+ let uN=$('eUN').value.trim(),uG=Math.round(num('eUG'));if(uN&&!/^\d/.test(uN))uN='1'+uN;if(!uN||!uG){uN='';uG=0}
+ const O=overs();O[eFood.n]={p:num('eP'),cb:num('eC'),f:num('eF'),k:Math.round(num('eK')),uN,uG};
+ try{localStorage.setItem('dietrx_food_over',JSON.stringify(O))}catch(e){}
+ $('esheet').hidden=true;render();toast(`${eFood.n} 영양값을 바꿨습니다 · 식단에 다시 반영했습니다`)});
+$('eReset').addEventListener('click',()=>{if(!eFood)return;const O=overs();delete O[eFood.n];try{localStorage.setItem('dietrx_food_over',JSON.stringify(O))}catch(e){}
+ $('esheet').hidden=true;render();toast(`${eFood.n}을(를) 기본값으로 되돌렸습니다`)});
+$('ftb').addEventListener('click',e=>{const ed=e.target.closest('.edb');if(ed){const f=FOODS.find(z=>z.n===ed.dataset.n);if(f)openEdit(f);return}const b=e.target.closest('.addb');if(!b)return;const f=FOODS.find(z=>z.n===b.dataset.n);if(f)openSheet(f)});
+$('shG').addEventListener('input',shCalc);
+$('shX').addEventListener('click',()=>{$('sheet').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('sheet').hidden=true});
+$('shAdd').addEventListener('click',()=>{const m=+$('shMeal').value,g=Math.round(parseFloat($('shG').value)||0);if(!shFood||g<=0)return;
+ if(editCtx){const{m:om,j,k}=editCtx;editCtx=null;const it=(lastMenus[om]||{}).it||[];
+  if(k!==''&&!frozen[om]&&m===om){pins[om][+k].g=g}
+  else{if(!frozen[om]){pins[om]=it.map(([f,gg])=>({n:f.n,g:gg}));frozen[om]=true}
+   if(m===om){pins[om][j].g=g}else{pins[om].splice(j,1);(pins[m]=pins[m]||[]).push({n:shFood.n,g})}}
+  $('sheet').hidden=true;render();toast(`${shFood.n} ${g}g으로 바꿨습니다`);return}
+ (pins[m]=pins[m]||[]).push({n:shFood.n,g});$('sheet').hidden=true;render();const x=lastSched[m];toast(`${shFood.n} ${g}g → ${x?x.time+' '+x.name:''}에 넣었습니다`)});
+function openTimeOld(i){const b=document.querySelector(`#sched .tm[data-m="${i}"]`);const x=lastSched[i];if(!b||!x)return;
+ const inp=document.createElement('input');inp.type='time';inp.className='tin';inp.value=x.time;inp.setAttribute('aria-label',`${x.name} 시간`);b.replaceWith(inp);inp.focus();try{inp.showPicker&&inp.showPicker()}catch(e){}
+ let done=false;const commit=()=>{if(done)return;done=true;const val=inp.value;
+  if(!val||val===x.time){render();return}
+  const wk=hm($('wake').value)??7,H=s=>{let t=hm(s);if(t<wk-2)t+=24;return t};
+  const nt=H(val),pv=lastSched[i-1],nx=lastSched[i+1];
+  if((pv&&H(pv.time)>=nt)||(nx&&H(nx.time)<=nt)){render();toast(`${pv?pv.time:''}${pv&&nx?'와 ':''}${nx?nx.time:''} ${pv&&nx?'사이':pv?'보다 늦게':'보다 일찍'} 시간으로 넣어 주세요 (끼니 순서는 그대로)`);return}
+  timeOv[i]=val;render();toast(`${x.name} 시간을 ${val}로 바꿨습니다`)};
+ inp.addEventListener('change',commit);inp.addEventListener('blur',commit);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit()}else if(e.key==='Escape'){done=true;render()}})}
+let tIdx=null;
+function openTime(i){const x=lastSched[i];if(!x)return;tIdx=i;$('tName').textContent=`${x.time} ${x.name}`;$('tIn').value=x.time;const pv=lastSched[i-1],nx=lastSched[i+1];
+ $('tInfo').textContent=(pv||nx)?`${pv?pv.time+' 이후':''}${pv&&nx?', ':''}${nx?nx.time+' 이전':''} 시간으로 넣어 주세요. 다 고른 뒤 확인을 누르세요.`:'다 고른 뒤 확인을 누르세요.';
+ $('sheet').hidden=true;$('esheet').hidden=true;$('tsheet').hidden=false;$('tIn').focus()}
+function commitTime(){const i=tIdx,x=lastSched[i],val=$('tIn').value;if(i==null||!x)return;
+ if(!val){toast('시간을 골라 주세요');return}
+ if(val===x.time){$('tsheet').hidden=true;return}
+ const wk=hm($('wake').value)??7,H=s=>{let t=hm(s);if(t<wk-2)t+=24;return t};const nt=H(val),pv=lastSched[i-1],nx=lastSched[i+1];
+ if((pv&&H(pv.time)>=nt)||(nx&&H(nx.time)<=nt)){toast(`${pv?pv.time+' 이후':''}${pv&&nx?', ':''}${nx?nx.time+' 이전':''} 시간으로 넣어 주세요 (끼니 순서는 그대로)`);return}
+ timeOv[i]=val;$('tsheet').hidden=true;render();toast(`${x.name} 시간을 ${val}로 바꿨습니다`)}
+$('tOk').addEventListener('click',commitTime);$('tX').addEventListener('click',()=>{$('tsheet').hidden=true});
+$('tIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commitTime()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('tsheet').hidden=true});
+['input','change'].forEach(ev=>$('mealN').addEventListener(ev,()=>{timeOv={};custom=null}));
+const reidx=(obj,pos,ins)=>{const o={};for(const k in obj){const i=+k;if(!ins&&i===pos)continue;o[ins?(i>=pos?i+1:i):(i>pos?i-1:i)]=obj[k]}return o};
+const hAbs=s=>{const wk=hm($('wake').value)??7;let t=hm(s);if(t<wk-2)t+=24;return t};
+function toCustom(){if(!custom){custom=lastSched.map(x=>({time:x.time,s:x.s,tag:x.work?x.name:''}));timeOv={}}}
+let suppIdx=0;
+function openSupp(i){suppIdx=i;$('sMeal').innerHTML=lastSched.map((x,k)=>`<option value="${k}">${escS(x.time+' '+x.name)}</option>`).join('');$('sMeal').value=String(i);
+ const used={};Object.values(supp).flat().forEach(s=>{used[s.n+'|'+(s.u||'')]=s});const q=Object.values(used).slice(0,6);
+ $('sQuick').innerHTML=q.length?'<span class="foot" style="align-self:center">최근:</span>'+q.map((s,k)=>`<button type="button" class="sg" data-sq="${k}">${escS(suppTxt(s))}</button>`).join(''):'';$('sQuick')._q=q;
+ $('sName').value='';$('sAmt').value='';$('sheet').hidden=true;$('ssheet').hidden=false;setTimeout(()=>$('sName').focus(),30)}
+$('sQuick').addEventListener('click',e=>{const b=e.target.closest('[data-sq]');if(!b)return;const s=$('sQuick')._q[+b.dataset.sq];$('sName').value=s.n;$('sAmt').value=s.a||'';if(s.u)$('sUnit').value=s.u});
+$('sX').addEventListener('click',()=>{$('ssheet').hidden=true});
+$('sAdd').addEventListener('click',()=>{const n=$('sName').value.trim().slice(0,30);if(!n){$('sName').focus();return}const m=+$('sMeal').value;
+ (supp[m]=supp[m]||[]).push({n,a:$('sAmt').value.trim(),u:$('sUnit').value});$('ssheet').hidden=true;render();toast(`${lastSched[m]?lastSched[m].time+' ':''}${n} 넣었습니다`)});
+$('sName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('sAmt').focus()}});$('sAmt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('sAdd').click()}});
+function delSlot(i){toCustom();if(custom.length<=1){toast('시간대는 최소 1개는 남겨야 합니다');return}const x=lastSched[i];
+ custom.splice(i,1);pins=reidx(pins,i,false);supp=reidx(supp,i,false);frozen=reidx(frozen,i,false);timeOv=reidx(timeOv,i,false);render();toast(`${x?x.time+' '+x.name:''} 시간대를 삭제했습니다 · 다른 끼니에 양을 다시 나눴습니다`)}
+function addSlot(val,kind){toCustom();if(custom.length>=8){toast('시간대는 최대 8개까지 넣을 수 있습니다');return}
+ const nt=hAbs(val);if(custom.some(c=>Math.abs(hAbs(c.time)-nt)<0.25)){toast('같은 시간(15분 이내)에 이미 끼니가 있습니다');return}
+ const K={meal:[1,''],snack:[0.5,''],pre:[0.4,'운동 전 간식'],post:[0.6,'운동 후']}[kind]||[1,''];
+ let pos=custom.findIndex(c=>hAbs(c.time)>nt);if(pos<0)pos=custom.length;
+ custom.splice(pos,0,{time:val,s:K[0],tag:K[1]});pins=reidx(pins,pos,true);supp=reidx(supp,pos,true);frozen=reidx(frozen,pos,true);timeOv=reidx(timeOv,pos,true);render();toast(`${val} 시간대를 추가했습니다 · 하루 양을 끼니별로 다시 나눴습니다`)}
+$('slotAddBtn').addEventListener('click',()=>{const val=$('slotT').value;if(!val){$('slotT').focus();toast('추가할 시간을 먼저 고르세요');return}addSlot(val,$('slotK').value)});
+$('slotReset').addEventListener('click',()=>{custom=null;pins={};frozen={};timeOv={};render();toast('시간표를 자동 계산으로 되돌렸습니다 (직접 넣은 음식도 초기화)')});
+$('sched').addEventListener('click',e=>{const as=e.target.closest('.addSupp');if(as){openSupp(+as.dataset.m);return}
+ const sr=e.target.closest('.srm');if(sr){const m=+sr.dataset.m,k=+sr.dataset.k,s=(supp[m]||[])[k];if(s){supp[m].splice(k,1);if(!supp[m].length)delete supp[m];render();toast(`${s.n}을(를) 뺐습니다`)}return}
+ const tb=e.target.closest('.tm');if(tb){openTime(+tb.dataset.m);return}
+ const sd=e.target.closest('.slotDel');if(sd){delSlot(+sd.dataset.m);return}
+ const tr=e.target.closest('.tmr');if(tr){delete timeOv[+tr.dataset.m];render();toast('자동 계산 시간으로 되돌렸습니다');return}
+ const ed=e.target.closest('.ed');
+ if(ed){const m=+ed.dataset.m,j=+ed.dataset.j;const it=(lastMenus[m]||{}).it||[];if(!it[j])return;const[f,g]=it[j];
+  pickMeal=m;openSheet(f);editCtx={m,j,k:ed.dataset.k};$('shG').value=g;$('shAdd').textContent='양 바꾸기';shCalc();return}
+ const rm=e.target.closest('.rm');
+ if(rm){const m=+rm.dataset.m,j=+rm.dataset.j,isPin=rm.dataset.k!=='';const it=(lastMenus[m]||{}).it||[];const nm=it[j]?it[j][0].n:'';
+  if(isPin&&!frozen[m]){pins[m].splice(+rm.dataset.k,1)}
+  else{if(!frozen[m]){pins[m]=it.map(([f,g])=>({n:f.n,g}));frozen[m]=true}pins[m].splice(j,1)}
+  render();toast(`${nm}을(를) 뺐습니다`+(frozen[m]?' · 이 끼니는 직접 구성으로 바뀌었습니다':''));return}
+ const un=e.target.closest('.undo');if(un){const m=+un.dataset.m;delete frozen[m];pins[m]=[];render();toast('자동 추천으로 되돌렸습니다');return}
+ const ad=e.target.closest('.addm');if(ad){pickMeal=+ad.dataset.m;const x=lastSched[pickMeal];toast(`${x.time} ${x.name}에 넣을 음식을 고르세요`);$('fq').scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});$('fq').focus({preventScroll:true})}});
+$('excl').addEventListener('input',render);
+try{if(localStorage.getItem('dietrx_p50')==='0')$('p50').checked=false}catch(e){}
+$('p50').addEventListener('change',()=>{try{localStorage.setItem('dietrx_p50',$('p50').checked?'1':'0')}catch(e){}render()});
+const fr=()=>{try{renderFoods(calc().d)}catch(e){}};$('fq').addEventListener('input',fr);$('fcat').addEventListener('change',fr);
+fillList();
+
+// ---- AI 식단 입력 ----
+function fitGrams(items,x){ // items: [{f,g,fixed}] → 목표 단/탄/지에 맞게 고정 안 된 g 계산
+ const T=[x.p,x.c,x.f],W=T.map(t=>1/Math.max(t,6)**2),A=it=>[it.f.p/100,it.f.cb/100,it.f.f/100];
+ const free=items.filter(it=>!it.fixed);if(!free.length)return items;
+ free.forEach(it=>{if(!(it.g>0))it.g=50;it.g0=it.g});
+ for(let iter=0;iter<300;iter++)for(const it of free){
+  const a=A(it),tot=[0,0,0];items.forEach(o=>{if(o!==it){const b=A(o);for(let i=0;i<3;i++)tot[i]+=b[i]*o.g}});
+  let num=0,den=0;for(let i=0;i<3;i++){num+=W[i]*a[i]*(T[i]-tot[i]);den+=W[i]*a[i]*a[i]}
+  const lam=0.02/it.g0**2;num+=lam*it.g0;den+=lam; // AI가 고른 비율을 약하게 유지
+  it.g=den>0?Math.min(600,Math.max(it.g0*0.3,num/den)):it.g}
+ if(P50()&&free.some(it=>isMeat(it.f))){free.forEach(it=>{if(isMeat(it.f)){it.g=r50(it.g);it.fixed=true}});return fitGrams(items,x)}
+ free.forEach(it=>{it.g=it.g>=20?Math.round(it.g/5)*5:Math.round(it.g)});
+ return items.filter(it=>it.fixed||it.g>=5)}
+let aiPrev=null;
+const ALIAS={'밥':'백미밥','쌀밥':'백미밥','흰쌀밥':'백미밥','흰밥':'백미밥','공기밥':'백미밥','현미':'현미밥','닭가슴살':'닭가슴살(생)','계란':'달걀(전란)','달걀':'달걀(전란)','계란흰자':'달걀흰자','고구마':'고구마(찐)','감자':'감자(찐)','오트밀':'오트밀(건)','귀리':'오트밀(건)','틸라피아':'틸라피아(생)','연어':'연어(생)','땅콩버터':'무가당 땅콩버터','WPI':'유청 분리 단백질 WPI','유청':'유청 단백질 WPC','프로틴':'유청 단백질 WPC','단백질쉐이크':'유청 단백질 WPC','우유':'일반 우유','두부':'두부(부침용)'};
+const nsp=s=>String(s||'').replace(/\s+/g,''),fbase=n=>nsp(String(n).replace(/\([^)]*\)/g,''));
+function matchFood(raw){const c=nsp(raw);if(!c)return null;
+ let f=FOODS.find(z=>nsp(z.n)===c);if(f)return f;
+ if(ALIAS[c])return FOODS.find(z=>z.n===ALIAS[c])||null;
+ const cb=fbase(raw);if(!cb)return null;f=FOODS.find(z=>fbase(z.n)===cb);if(f)return f;
+ if(ALIAS[cb])return FOODS.find(z=>z.n===ALIAS[cb])||null;
+ let best=null,bl=0;if(cb.length>=2)for(const z of FOODS){const b=fbase(z.n);if(b.length>=2&&(cb.includes(b)||b.includes(cb))){const l=Math.min(b.length,cb.length);if(l>bl||(l===bl&&best&&z.w>best.w)){bl=l;best=z}}}
+ return best}
+function parseTimed(q){const out=[];let cur=null;
+ const addItems=s=>{s=s.replace(/^\s*(→|->|=>|-)\s*/,'');for(let p of s.split(/\s*\+\s*|\s*,\s*/)){p=p.replace(/\(약[^)]*\)/g,'').trim();if(!p)continue;
+   let m=p.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*(g|그램|그람|ml)?$/i);if(m&&m[1].trim()){cur.items.push({raw:m[1].trim(),g:+m[2]});continue}
+   m=p.match(/^(.*?)\s*(\d+(?:\.\d+)?)\s*(개|공기|큰술|작은술|스쿠|팩|장|줌|컵|캔|봉|줄|알)$/);if(m&&m[1].trim()){cur.items.push({raw:m[1].trim(),cnt:+m[2],unit:m[3]});continue}
+   cur.items.push({raw:p,g:0})}};
+ for(const line of q.split(/\r?\n/)){const t=line.match(/^\s*(\d{1,2})\s*:\s*(\d{2})\s*(.*)$/);
+  if(t){const H=+t[1],M=+t[2];if(H>29||M>59){cur=null;continue}
+   let rest=t[3],items='';const ai=rest.search(/→|->|=>/);if(ai>=0){items=rest.slice(ai);rest=rest.slice(0,ai)}
+   const label=rest.trim(),kind=/운동\s*전/.test(label)?'pre':/운동\s*후/.test(label)?'post':/간식/.test(label)?'snack':'meal';
+   cur={time:String(H%24).padStart(2,'0')+':'+String(M).padStart(2,'0'),label,kind,items:[]};out.push(cur);if(items)addItems(items);continue}
+  if(!cur)continue;if(/^\s*(→|->|=>)/.test(line))addItems(line);else if(line.trim()&&!/^\s*[\[※·]/.test(line)&&/\d\s*(g|그램|개|공기)/.test(line))addItems(line);else if(line.trim())cur=null}
+ const ok=out.filter(m=>m.items.length);return ok.length>=2?ok:null}
+const PROF_KEYS=()=>`[회원 정보 항목] profile에 쓸 수 있는 키와 값
+name 이름 / sex m|f / age / ht(cm) / wt(kg) / bf(체지방률 %) / exp 0(1년 미만)|1(1–2년)|2(2–5년)|3(5년+) / goal cut(감량)|recomp(체지방↓+근육 유지)|bulk(근비대 린벌크)|gain(체중 증가)|maintain(유지·건강)|rehab(재활) / job office|student|service|self|shift|night|labor / wake·sleep·wtime "HH:MM"(기상·취침·운동 시작) / tw(목표 체중 kg) / weeks(남은 기간 주) / rtN·rtMin(웨이트 주당 횟수·회당 분) / rtI 3.5|5|6 / caN·caMin(유산소) / caI 3.5|5|7|9 / steps / glp ""|sema|tirz|lira|reta(레타트루타이드) / glpPh w0(시작 주)|w4(4주 1차 증량)|w8(8주 2차 증량)|maint(12주 이후·유지 용량)|stop(중단 후) / glpUp true|false(이번 주 증량) / health [id] / meds [id]
+health id: ${HEALTH.map(([i,t])=>i+'='+t).join(', ')}
+meds id: ${ALLM.map(([i,t])=>i+'='+t).join(', ')}`;
+const curProfile=()=>{const c={};Object.keys(PF).forEach(k=>c[k]=$(k).value);c.health=HEALTH.filter(([id])=>$(id).checked).map(([id])=>id);c.meds=ALLM.filter(([id])=>$(id).checked).map(([id])=>id);return c};
+const PF={name:'이름',sex:'성별',age:'나이',ht:'키',wt:'체중',bf:'체지방률',exp:'운동 경력',goal:'운동 목적',job:'직업군',wake:'기상 시각',sleep:'취침 시각',wtime:'운동 시작 시각',tw:'목표 체중',weeks:'남은 기간',rtN:'웨이트 횟수',rtMin:'웨이트 시간',rtI:'웨이트 강도',caN:'유산소 횟수',caMin:'유산소 시간',caI:'유산소 종류',steps:'걸음 수',mealN:'식사 횟수',glp:'주사제',glpPh:'주사 단계'};
+function applyProfile(pr){const ch=[];if(!pr||typeof pr!=='object')return ch;
+ for(const k in PF){if(!(k in pr))continue;let v=pr[k];const e=$(k);if(!e||v==null)continue;v=String(v).trim();
+  if(e.tagName==='SELECT'){if(![...e.options].some(o=>o.value===v))continue}
+  else if(e.type==='time'){const m=v.match(/^(\d{1,2}):(\d{2})$/);if(!m)continue;v=m[1].padStart(2,'0')+':'+m[2]}
+  else if(e.type==='number'){const x=parseFloat(v);if(!isFinite(x))continue;v=String(x)}
+  if(e.value!==v){e.value=v;ch.push(PF[k])}}
+ const setList=(key,list,label)=>{if(!Array.isArray(pr[key]))return;const want=new Set(pr[key].map(String));let c=false;for(const[id] of list){const e=$(id);if(!e)continue;const nv=want.has(id);if(e.checked!==nv){e.checked=nv;c=true}}if(c)ch.push(label)};
+ setList('health',HEALTH,'질환·특이사항');setList('meds',ALLM,'복용 약');
+ if(ch.includes('식사 횟수')){custom=null;timeOv={}}
+ return ch}
+async function initAI(){let sample=null;const to=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r(null),ms))]);try{sample=await to(claude.use('sample'),3000)}catch(e){}
+ if(!sample){try{if(parent!==window&&parent.dietSample)sample=await to(parent.dietSample(),5000)}catch(e){}}
+ if(!sample)return;$('aiBox').hidden=false;
+ const fillMeals=()=>{const v=$('aiMeal').value;$('aiMeal').innerHTML='<option value="all">모든 끼니</option>'+lastSched.map((x,i)=>`<option value="${i}">${esc(x.time+' '+x.name)}</option>`).join('');if([...$('aiMeal').options].some(o=>o.value===v))$('aiMeal').value=v};
+ fillMeals();$('aiMeal').addEventListener('focus',fillMeals);
+ // ---- 인바디·회원 정보 자동 입력 ----
+ {let ibImgs=[],ibPrev=null,canImg=false;$('ibBox').hidden=false;
+  canImg=true;try{const L=await Promise.race([sample.limits(),new Promise(r=>setTimeout(()=>r(null),2500))]);if(L&&L.images===false)canImg=false}catch(e){}
+  if(!canImg){$('ibFileRow').hidden=true;$('ibT').placeholder='예: 남 34세 175cm 82kg 체지방 24%, 사무직, 7시 기상, 저녁 7시 반 운동 주 3회, 3개월에 75kg 목표 (인바디 수치를 글로 적어 주세요)'}
+  const ibShow=()=>{$('ibFiles').textContent=ibImgs.length?`사진 ${ibImgs.length}장 준비됨`:''};
+  const shrink=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1800/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',0.9))}catch(e){return f}};
+  $('ibF').addEventListener('change',async e=>{const fs=[...e.target.files];if(fs.some(f=>!(f.type||'').startsWith('image/')))$('ibMsg').textContent='파일을 여는 중…';ibImgs=(await window.dietToImgs(fs)).slice(0,4);ibShow();if(ibImgs.length)$('ibMsg').textContent='사진 '+ibImgs.length+'장 준비됨 · "자동 입력"을 누르세요'});
+  window.__ibAdd=fs=>{if(!canImg){$('ibMsg').textContent='이 화면에서는 사진을 읽을 수 없어 글로 적어 주세요.';return}ibImgs=[...ibImgs,...fs].slice(0,4);ibShow();$('ibMsg').textContent='붙여넣은 사진 '+ibImgs.length+'장 준비됨 · "자동 입력"을 누르세요';$('ibBox').scrollIntoView({block:'nearest'})};if(window.__ibQ&&window.__ibQ.length){const q=window.__ibQ;window.__ibQ=[];window.__ibAdd(q)}
+  $('ibUndo').addEventListener('click',()=>{if(!ibPrev)return;load(ibPrev);ibPrev=null;$('ibUndo').hidden=true;$('ibMsg').textContent='입력 전으로 되돌렸습니다'});
+  $('ibGo').addEventListener('click',async()=>{const t=$('ibT').value.trim();if(!t&&!ibImgs.length){$('ibT').focus();return}
+   $('ibGo').disabled=true;$('ibMsg').textContent=ibImgs.length?'사진을 읽는 중…':'읽는 중…';const before=snap();
+   try{const imgs=canImg?await Promise.all(ibImgs.map(shrink)):[];
+    const res=await sample.json(`트레이너가 올린 인바디(체성분 검사) 결과지 사진 또는 상담 메모입니다. 회원 정보 입력칸에 넣을 값을 뽑아 주세요.
+규칙:
+- "profile"에는 사진·글에서 확인되는 항목만, [현재 회원 정보]와 다른 값만 넣으세요. 추측하지 마세요.
+- 인바디 결과지: 체중→wt, 체지방률(PBF, %)→bf, 키→ht, 나이→age, 성별→sex, 이름→name. 여러 날짜 기록이 있으면 가장 최근 측정값을 쓰세요.
+- 글에 목표·기간이 있으면 tw, weeks(개월은 ×4.3을 반올림한 주), 목적 goal, 직업 job, 기상·취침·운동 시각, 운동량, 질환·약도 넣으세요.
+- "inbody"에는 결과지에서 보이는 참고값: smm(골격근량 kg), fm(체지방량 kg), bmr(기초대사량 kcal), vfl(내장지방 레벨), date(측정일). 없으면 빈 객체.
+- "note"는 읽기 어려웠던 부분이 있을 때만 한 줄(한국어).
+응답은 JSON 하나만: {"profile":{},"inbody":{},"note":""}
+
+${PROF_KEYS()}
+
+[현재 회원 정보]
+${JSON.stringify(curProfile())}
+
+[메모]
+${t||'(없음, 사진만)'}`,{modelTier:'default',...(imgs.length?{images:imgs}:{})});
+    const ch=applyProfile(res&&res.profile);if(ch.length){ibPrev=before;$('ibUndo').hidden=false;render()}
+    const ib=(res&&res.inbody)||{},ex=[];
+    {const pr=(res&&res.profile)||{};lastIb={d:ib.date,wt:pr.wt??$('wt').value,pbf:pr.bf??$('bf').value,smm:ib.smm,fm:ib.fm,vfl:ib.vfl,bmr:ib.bmr};$('ibLog').hidden=false}const nf=(k,l,u)=>{const v=parseFloat(ib[k]);if(isFinite(v))ex.push(`${l} ${v}${u}`)};
+    nf('smm','골격근량','kg');nf('fm','체지방량','kg');nf('bmr','인바디 기초대사량','kcal');nf('vfl','내장지방 레벨','');if(ib.date)ex.push('측정일 '+String(ib.date).slice(0,20));
+    $('ibMsg').textContent=(ch.length?`${ch.join(', ')}을(를) 채웠습니다.`:'바꿀 항목을 찾지 못했습니다.')+(ex.length?` 참고: ${ex.join(' · ')}.`:'')+(res&&res.note?' '+String(res.note).slice(0,200):'');
+    if(ch.length){ibImgs=[];$('ibF').value='';ibShow()}
+   }catch(e){$('ibMsg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'읽지 못했습니다. 사진이 선명한지 확인하고 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
+   finally{$('ibGo').disabled=false}});
+ }
+ // ---- 2페이지: 인바디 사진 붙여넣기 → 바로 기록 ----
+ {let can2=true;try{const L=await Promise.race([sample.limits(),new Promise(r=>setTimeout(()=>r(null),2500))]);if(L&&L.images===false)can2=false}catch(e){}
+  if(can2){$('p2Paste').hidden=false;let busy=false;
+   const shrink2=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1800/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',0.9))}catch(e){return f}};
+   const go=async files=>{files=files.filter(f=>f&&f.type&&f.type.startsWith('image/')).slice(0,4);if(!files.length||busy)return;busy=true;$('p2Msg').textContent=`사진 ${files.length}장을 읽는 중…`;
+    try{const imgs=await Promise.all(files.map(shrink2));
+     const res=await sample.json(`인바디(체성분 검사) 결과지 사진입니다. 보이는 측정 기록을 날짜별로 뽑아 주세요.
+- 결과지에 "체성분 변화"처럼 과거 기록이 여러 날짜로 있으면 날짜별로 모두 넣으세요.
+- 값: d(측정일 YYYY-MM-DD), wt(체중 kg), smm(골격근량 kg), fm(체지방량 kg), pbf(체지방률 %), vfl(내장지방 레벨), bmr(기초대사량 kcal). 보이지 않는 값은 빼고, 추측하지 마세요. 숫자만(단위 없이).
+- 날짜가 안 보이면 d는 빈 문자열.
+응답은 JSON 하나만: {"records":[{"d":"","wt":0}],"note":"읽기 어려웠던 부분(없으면 빈 문자열)"}`,{modelTier:'default',images:imgs});
+     const R=Array.isArray(res&&res.records)?res.records:[];let n=0;const ds=[];for(const r of R){if(r&&addIb({...r,d:r.d||today()})){n++;ds.push(normDate(r.d))}}
+     renderIb();$('p2Msg').textContent=n?`${n}개 기록을 넣었습니다(${ds.join(', ')}). 표에서 숫자를 한번 확인해 주세요.`+(res&&res.note?' '+String(res.note).slice(0,150):''):'사진에서 인바디 수치를 찾지 못했습니다. 더 선명한 사진으로 다시 해 주세요.';if(n)toast(`${mKey()} 인바디 기록 ${n}개를 넣었습니다`)}
+    catch(e){$('p2Msg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'사진을 읽지 못했습니다. 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
+    finally{busy=false;$('p2F').value='';$('p2Pz').value=''}};
+   $('p2F').addEventListener('change',async e=>go(await window.dietToImgs([...e.target.files])));
+   window.__p2Add=fs=>go(fs);
+  }}
+ $('aiUndo').addEventListener('click',()=>{if(!aiPrev)return;if(aiPrev.__snap){const s0=aiPrev.__snap;aiPrev=null;$('aiUndo').hidden=true;load(s0);$('aiMsg').textContent='AI 변경 전으로 되돌렸습니다 (회원 정보 포함)';return}pins=aiPrev.pins;frozen=aiPrev.frozen;if(aiPrev.mealN!=null)$('mealN').value=aiPrev.mealN;if(aiPrev.timeOv)timeOv=aiPrev.timeOv;if('custom' in aiPrev)custom=aiPrev.custom;aiPrev=null;$('aiUndo').hidden=true;render();$('aiMsg').textContent='AI 변경 전으로 되돌렸습니다'});
+ $('aiGo').addEventListener('click',async()=>{const q=$('aiQ').value.trim();if(!q){$('aiQ').focus();return}
+  const tl=parseTimed(q);
+  if(tl){ // 시간이 적힌 식단표: 시간·양은 앱이 직접 읽고, AI는 회원 정보와 못 찾은 음식 이름만 맡음
+   const snap0=snap();$('aiGo').disabled=true;$('aiMsg').textContent='식단표를 읽는 중…';
+   try{const un=[];tl.forEach(m=>m.items.forEach(it=>{it.f=matchFood(it.raw);if(!it.f&&!un.includes(it.raw))un.push(it.raw)}));
+    let prof=[],aiNote='';
+    try{const res=await sample.json(`트레이너가 붙여 넣은 글입니다. 식단의 시간과 양은 프로그램이 이미 읽었으니 아래 두 가지만 JSON으로 돌려주세요.
+1) "profile": 글에 회원 정보가 있으면 [현재 회원 정보]와 달라진 항목만. 없으면 {}. 예: "체중 증가 / 70kg → 75kg, 약 15주" → {"goal":"gain","wt":70,"tw":75,"weeks":15}. 식단 시각을 기상·취침 시각으로 추측하지 마세요. health·meds는 글에 질환·약 언급이 있을 때만 해당 id 전부를 배열로.
+2) "map": [못 찾은 음식]의 각 이름을 [음식 목록]에서 가장 가까운 이름(글자 그대로)으로. 맞는 게 없으면 null.
+응답: {"profile":{},"map":{}}
+
+${PROF_KEYS()}
+
+[현재 회원 정보]
+${JSON.stringify(curProfile())}
+
+[글]
+${q}
+
+[못 찾은 음식]
+${JSON.stringify(un)}
+`+(un.length?`
+[음식 목록]
+${FOODS.map(f=>f.n).join('\n')}`:''),{modelTier:'default'});
+     const mp=res&&res.map&&typeof res.map==='object'?res.map:{};
+     for(const m of tl)for(const it of m.items)if(!it.f&&mp[it.raw])it.f=FOODS.find(z=>z.n===mp[it.raw])||matchFood(mp[it.raw]);
+     prof=applyProfile(res&&res.profile);
+    }catch(e){aiNote=' (AI 응답을 받지 못해 회원 정보는 바꾸지 못했습니다)'}
+    const K={meal:[1,''],snack:[0.5,''],pre:[0.4,'운동 전 간식'],post:[0.6,'운동 후']},skip=[],sc=[];
+    for(const m of tl){if(sc.some(x=>x.time===m.time))continue;const kk=K[m.kind]||K.meal,items=[];
+     for(const it of m.items){if(!it.f){skip.push(it.raw);continue}let g=it.g||0;if(it.cnt!=null){const u=(it.f.uN||'').match(/^(\d+)(.*)$/);g=u&&u[2]===it.unit?it.cnt*it.f.uG/+u[1]:it.cnt*(it.f.uG||100)}g=Math.round(g);if(g>0)items.push({n:it.f.n,g});else skip.push(it.raw+'(양 없음)')}
+     sc.push({time:m.time,s:kk[0],tag:kk[1],items})}
+    render();sc.sort((a,b)=>hAbs(a.time)-hAbs(b.time));
+    custom=sc.map(({time,s,tag})=>({time,s,tag}));pins={};frozen={};timeOv={};sc.forEach((x,i)=>{pins[i]=x.items;frozen[i]=true});$('mealN').value='';
+    aiPrev={__snap:snap0};$('aiUndo').hidden=false;render();
+    $('aiMsg').textContent=(prof.length?`회원 정보를 바꿨습니다(${prof.join(', ')}). `:'')+`식단표 ${sc.length}끼를 적힌 시간·양 그대로 넣었습니다.`+(skip.length?` 음식 목록에 없어 뺀 음식: ${[...new Set(skip)].join(', ')}.`:'')+aiNote;
+   }finally{$('aiGo').disabled=false}
+   return}
+  let sel=$('aiMeal').value,nMsg='';const snap0=snap();
+  { // 요청에 끼니 수 변경이 있으면 먼저 시간표를 바꿈 (예: 하루 4끼로, 3끼 식단, 식사 횟수 5)
+   const KN={'한':1,'두':2,'세':3,'석':3,'네':4,'넉':4,'다섯':5,'여섯':6,'일곱':7};
+   const toN=s=>KN[s]!=null?KN[s]:parseInt(s,10);
+   const m1=q.match(/(?:하루|1일|일일)\s*(\d|한|두|세|석|네|넉|다섯|여섯|일곱)\s*(?:끼|번|회)/)||q.match(/(\d|한|두|세|석|네|넉|다섯|여섯|일곱)\s*(?:끼니|끼)\s*(?:로|으로|식단|식사|만\s*먹|씩|에\s*나눠|로\s*나눠)/)||q.match(/(?:식사|끼니)\s*(?:횟수|빈도|수)\s*(?:를|을|는)?\s*(\d)/);
+   const nn=m1?toN(m1[1]):NaN;
+   if(nn>=2&&nn<=7){const cur=lastSched.length;
+    if($('mealN').value!==String(nn)||cur!==nn){aiPrev={__snap:snap0};$('mealN').value=String(nn);pins={};frozen={};timeOv={};custom=null;render();sel='all';nMsg=`하루 ${nn}끼로 바꿨습니다(${cur}끼 → ${lastSched.length}끼). `}}
+   else if(m1&&(nn<2||nn>7)){$('aiMsg').textContent='식사 횟수는 하루 2–7끼 사이로 정할 수 있습니다.';return}
+  }
+  const d=calc().d,ex=excl();
+  const idx=sel==='all'?lastSched.map((_,i)=>i):[+sel];
+  const ok=FOODS.filter(f=>allowed(f,d,ex));
+  const meals=idx.map(i=>{const x=lastSched[i],m=lastMenus[i]||{it:[]};return{i,time:x.time,name:x.name,target:{p:r(x.p),c:r(x.c),f:r(x.f)},now:m.it.map(([f,g])=>`${f.n} ${g}g`),supps:(supp[i]||[]).map(suppTxt)}});
+  const prompt=`당신은 트레이너의 식단 편집 도우미입니다. 아래 요청대로 각 끼니의 음식을 다시 고르세요.
+규칙:
+- 음식 이름은 반드시 [음식 목록]에 있는 이름을 글자 그대로 쓰세요. 목록에 없는 음식은 쓰지 마세요.
+- 요청에 없는 끼니도 '모든 끼니'가 대상이면 요청 취지대로 바꾸되, 요청이 특정 끼니만 말하면 그 끼니만 돌려주세요.
+- 각 음식의 양(g)은 대략만 적으세요. 프로그램이 끼니 목표(단백질 p, 탄수 c, 지방 f, g 단위)에 맞게 다시 계산합니다.
+- 사용자가 양을 직접 정한 음식(예: "계란 2개", "채소 100g")이나 양념·채소처럼 양을 고정해야 하는 음식은 "fixed": true.
+- '간단하게'라면 끼니당 2~3가지, 같은 재료를 여러 끼니에 반복해도 됩니다.
+- 간식 끼니나 시간이 짧은 끼니는 요청과 맞지 않으면 그대로 둬도 됩니다(돌려주지 않으면 그대로 유지).
+- 끼니 수(식사 횟수)는 프로그램이 이미 [대상 끼니]에 반영했습니다. 끼니를 새로 만들거나 없애지 말고, 주어진 끼니 번호만 쓰세요.
+- 요청 글에 회원 정보(이름, 성별, 나이, 키, 체중, 체지방률, 운동 경력·목적, 직업, 기상·취침·운동 시각, 목표 체중, 기간, 운동량, 질환·약 등)가 있으면 "profile"에 [현재 회원 정보]와 달라진 항목만 넣으세요. 글에 없는 항목은 넣지 마세요. 예: "체중 증가 / 70kg → 75kg, 약 15주" → goal "gain", wt 70, tw 75, weeks 15. health·meds는 글에 질환·약 언급이 있을 때만, 해당하는 id 전부를 배열로 넣으세요.
+- 요청 글에 시간이 적힌 식단표(예: "07:45 아침 → 닭가슴살(생) 85g + 오트밀(건) 65g")가 통째로 들어 있으면, 그 식단을 그대로 옮겨 "schedule"로 돌려주세요. 끼니 하나는 {"time":"HH:MM","kind":"meal|snack|pre|post","items":[{"n":"음식이름","g":숫자}]}이고, 양은 글에 적힌 그대로입니다. kind는 운동 전=pre, 운동 후=post, 간식=snack, 나머지=meal. 이때 "meals"는 빈 배열로 두세요. 식단표가 없으면 "schedule"은 빼세요.
+- 요청에 영양제·보충제(나트륨, 소금, 칼륨, 마그네슘, 칼슘, 전해질, 비타민, 오메가-3, 크레아틴 등)를 넣으라는 말이 있으면 "supps"에 {"i":끼니번호,"n":"이름","a":"양(숫자, 요청에 없으면 빈 문자열)","u":"mg|g|µg|IU|정|캡슐|포|스쿱|ml"}로 넣으세요. 이 영양제는 음식 목록에 없어도 됩니다. "운동 후", "자기 전", "아침"처럼 시간만 말하면 [대상 끼니]의 time·name을 보고 가장 맞는 끼니 번호를 고르세요. "매 끼니"면 끼니마다 하나씩 넣으세요. 양은 요청에 적힌 숫자만 쓰고, 적히지 않았으면 지어내지 말고 "".
+- 영양제를 빼라는 말이 있으면 "suppDel"에 {"i":끼니번호 또는 -1(모든 끼니),"n":"이름"}을 넣으세요. 영양제 요청만 있고 음식 변경 요청이 없으면 "meals"는 빈 배열로 두세요.
+응답은 JSON 하나만: {"profile":{키:값},"schedule":[...],"meals":[{"i":끼니번호,"items":[{"n":"음식이름","g":숫자,"fixed":true|false}]}],"supps":[...],"suppDel":[...],"note":"트레이너에게 한 줄 설명(한국어)"} (해당 없는 키는 빼도 됩니다)
+
+[회원 정보 항목] profile에 쓸 수 있는 키와 값
+name 이름 / sex m|f / age / ht(cm) / wt(kg) / bf(체지방률 %) / exp 0(1년 미만)|1(1–2년)|2(2–5년)|3(5년+) / goal cut(감량)|recomp(체지방↓+근육 유지)|bulk(근비대 린벌크)|gain(체중 증가)|maintain(유지·건강)|rehab(재활) / job office(사무직)|student(학생)|service(서비스·판매)|self(자영업·프리랜서)|shift(교대)|night(야간 고정)|labor(현장·육체) / wake·sleep·wtime "HH:MM"(기상·취침·운동 시작) / tw(목표 체중 kg) / weeks(남은 기간 주) / rtN·rtMin(웨이트 주당 횟수·회당 분) / rtI 3.5(가벼움)|5(보통)|6(높음) / caN·caMin(유산소 주당 횟수·회당 분) / caI 3.5(걷기)|5(경사 걷기)|7(러닝)|9(인터벌) / steps(하루 걸음) / mealN ""(자동)|2~7 / glp ""|sema(위고비)|tirz(마운자로)|lira(삭센다)|reta(레타트루타이드) / glpPh w0(시작 주)|w4(4주 1차 증량)|w8(8주 2차 증량)|maint(12주 이후·유지 용량)|stop(중단 후) / health [id] / meds [id]
+health id: ${HEALTH.map(([i,t])=>i+'='+t).join(', ')}
+meds id: ${ALLM.map(([i,t])=>i+'='+t).join(', ')}${rxPromptRules(d)}
+
+[요청]
+${q}
+
+[현재 회원 정보]
+${JSON.stringify((()=>{const c={};Object.keys(PF).forEach(k=>c[k]=$(k).value);c.health=HEALTH.filter(([id])=>$(id).checked).map(([id])=>id);c.meds=ALLM.filter(([id])=>$(id).checked).map(([id])=>id);return c})())}
+
+[대상 끼니]
+${JSON.stringify(meals)}
+
+[음식 목록] 이름|100g당 kcal|단백질|탄수|지방
+${ok.map(f=>`${f.n}|${f.k}|${f.p}|${f.cb}|${f.f}`).join('\n')}`;
+  $('aiGo').disabled=true;$('aiMsg').textContent='AI가 식단을 고르는 중…';
+  try{const res=await sample.json(prompt,{modelTier:'default'});
+   let n=0,skip=[],addedF=new Set();const before={__snap:snap0};
+   const prof=applyProfile(res&&res.profile);if(prof.length)render();
+   const profMsg0=prof.length?`회원 정보를 바꿨습니다(${prof.join(', ')}). `:'';
+   let sAdd=0,sDel=0;const U=['mg','g','µg','IU','정','캡슐','포','스쿱','ml'],nS=lastSched.length;
+   for(const x of (Array.isArray(res&&res.suppDel)?res.suppDel:[])){const nm=String(x&&x.n||'').trim();if(!nm)continue;const ii=+x.i;for(const k of Object.keys(supp)){if(ii!==-1&&+k!==ii)continue;const b=supp[k].length;supp[k]=supp[k].filter(s=>!s.n.includes(nm)&&!nm.includes(s.n));sDel+=b-supp[k].length;if(!supp[k].length)delete supp[k]}}
+   for(const x of (Array.isArray(res&&res.supps)?res.supps:[])){const i=+x.i,nm=String(x&&x.n||'').trim().slice(0,30);if(!nm||!(i>=0&&i<nS))continue;const a=String(x.a??'').replace(/[^\d.]/g,'').slice(0,10),u=U.includes(x.u)?x.u:(String(x.u||'').toLowerCase()==='ug'||x.u==='mcg'?'µg':'mg');const L=supp[i]=supp[i]||[];const ex0=L.find(s=>s.n===nm);if(ex0){ex0.a=a||ex0.a;ex0.u=u}else L.push({n:nm,a,u});sAdd++}
+   const sMsg=(sAdd||sDel)?`영양제 ${sAdd?sAdd+'개 넣음':''}${sAdd&&sDel?', ':''}${sDel?sDel+'개 뺌':''}. `:'';
+   const profMsg=profMsg0+sMsg;
+   if(Array.isArray(res&&res.schedule)&&res.schedule.length){
+    const K={meal:[1,''],snack:[0.5,''],pre:[0.4,'운동 전 간식'],post:[0.6,'운동 후']},sc=[];
+    for(const s0 of res.schedule){const tm=String(s0&&s0.time||'').match(/^(\d{1,2}):(\d{2})$/);if(!tm)continue;const time=tm[1].padStart(2,'0')+':'+tm[2];const kk=K[s0.kind]||K.meal;const items=[];
+     for(const it of (Array.isArray(s0.items)?s0.items:[])){const f=FOODS.find(z=>z.n===it.n)||FOODS.find(z=>z.n.replace(/\s/g,'')===String(it.n||'').replace(/\s/g,''));if(!f){skip.push(it.n);continue}const g=Math.round(+it.g||0);if(g>0)items.push({n:f.n,g})}
+     if(!sc.some(x=>x.time===time))sc.push({time,s:kk[0],tag:kk[1],items})}
+    sc.sort((a,b)=>hAbs(a.time)-hAbs(b.time));
+    if(sc.length){custom=sc.map(({time,s,tag})=>({time,s,tag}));pins={};frozen={};timeOv={};sc.forEach((x,i)=>{pins[i]=x.items;frozen[i]=true});$('mealN').value='';
+     aiPrev=before;$('aiUndo').hidden=false;render();
+     $('aiMsg').textContent=profMsg+`식단표 ${sc.length}끼를 적힌 시간·양 그대로 넣었습니다.`+(res.note?' '+String(res.note):'')+(skip.length?` (목록에 없어 뺀 음식: ${skip.join(', ')})`:'');return}}
+   const out=(res&&res.meals)||[];
+   for(const mm of out){const i=+mm.i;if(!idx.includes(i)||!Array.isArray(mm.items))continue;
+    const items=[];for(const it of mm.items){const f=ok.find(z=>z.n===it.n)||ok.find(z=>z.n.replace(/\s/g,'')===String(it.n||'').replace(/\s/g,''));if(!f){skip.push(it.n);continue}items.push({f,g:+it.g||0,fixed:!!it.fixed})}
+    if(!items.length)continue;
+    let fit=fitGrams(items,lastSched[i]);
+    {const xs=lastSched[i],fat=fit.reduce((t,it)=>t+it.f.f*it.g/100,0),short=xs.f-fat;
+     if(short>5&&!fit.some(it=>it.f.role==='F')){const Fo=ok.find(z=>z.n==='올리브유')||ok.find(z=>z.role==='F'&&z.f>=90)||ok.find(z=>z.role==='F');
+      if(Fo){fit.push({f:Fo,g:Math.max(3,Math.round(short/(Fo.f/100))),fixed:false});fit=fitGrams(fit,xs);addedF.add(Fo.n)}}}
+    pins[i]=fit.map(it=>({n:it.f.n,g:it.g}));frozen[i]=true;n++}
+   if(!n){if(nMsg||prof.length||sMsg){aiPrev=before;$('aiUndo').hidden=false;render();$('aiMsg').textContent=nMsg+profMsg+(sMsg&&!prof.length&&!nMsg?'식단 메뉴는 그대로 두었습니다.':'메뉴는 자동 추천으로 채웠습니다.');return}$('aiMsg').textContent='바꿀 수 있는 끼니를 찾지 못했습니다. 요청을 조금 더 구체적으로 적어 주세요.';return}
+   aiPrev=before;$('aiUndo').hidden=false;render();
+   $('aiMsg').textContent=nMsg+profMsg+`${n}개 끼니를 바꿨습니다.`+(res.note?' '+String(res.note):'')+(skip.length?` (목록에 없어 뺀 음식: ${skip.join(', ')})`:'')+(addedF.size?` · 지방이 모자라 ${[...addedF].join(', ')}을(를) 자동으로 넣었습니다`:'');
+  }catch(e){if(nMsg){$('aiUndo').hidden=false;render()}$('aiMsg').textContent=(nMsg?nMsg+'다만 메뉴 고르기는 실패했습니다: ':'')+(e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 이 기능을 쓸 수 없습니다.':'AI 응답을 처리하지 못했습니다. 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':''))}
+  finally{$('aiGo').disabled=false}});
+}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---- 2페이지: 인바디 추이 · 식단 체크 ----
+let lastIb=null,chkDate=null;
+const LOGK='dietrx_log',escH=esc;
+const logAll=()=>{try{return JSON.parse(localStorage.getItem(LOGK)||'{}')}catch(e){return{}}};
+const mKey=()=>(($('name').value||'').trim()||'회원');
+const myLog=()=>{const L=ATH?(ATH.log||(ATH.log={})):(logAll()[mKey()]||{});L.ib=Array.isArray(L.ib)?L.ib:[];L.chk=L.chk&&typeof L.chk==='object'?L.chk:{};return L};
+const saveLog=L=>{if(ATH){ATH.log=L;try{parent.dietSave(ATH.id,{log:L})}catch(e){}return}const A=logAll();A[mKey()]=L;try{localStorage.setItem(LOGK,JSON.stringify(A))}catch(e){toast('저장 공간이 부족해 기록을 저장하지 못했습니다')}};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)};
+const normDate=s=>{const m=String(s||'').match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:today()};
+const IBF=[['wt','체중','kg'],['smm','골격근량','kg'],['fm','체지방량','kg'],['pbf','체지방률','%'],['vfl','내장지방','레벨'],['bmr','기초대사량','kcal']];
+function addIb(rec){if(!rec)return false;const L=myLog(),r={d:normDate(rec.d)};IBF.forEach(([k])=>{const v=parseFloat(rec[k]);if(isFinite(v))r[k]=v});if(rec.note)r.note=String(rec.note).slice(0,200);
+ if(!IBF.some(([k])=>k in r)){toast('숫자를 하나 이상 넣어 주세요');return false}
+ const i=L.ib.findIndex(x=>x.d===r.d);if(i>=0)L.ib[i]={...L.ib[i],...r};else L.ib.push(r);L.ib.sort((a,b)=>a.d<b.d?-1:1);saveLog(L);return true}
+const sgn=v=>(v>0?'+':'')+v.toFixed(1);
+function mini(L,k,lab,u,col){const P=L.ib.filter(x=>isFinite(x[k]));if(!P.length)return `<div class="mini"><div class="mh"><b>${lab}</b></div><p class="foot">기록 없음</p></div>`;
+ const W=300,H=130,pl=8,pr=40,pt=16,pb=22,ys=P.map(x=>x[k]);let lo=Math.min(...ys),hi=Math.max(...ys);if(hi-lo<1){lo-=0.5;hi+=0.5}const pd=(hi-lo)*0.15;lo-=pd;hi+=pd;
+ const t0=+new Date(P[0].d),t1=+new Date(P[P.length-1].d),X=d=>P.length<2?pl+(W-pl-pr)/2:pl+(+new Date(d)-t0)/((t1-t0)||1)*(W-pl-pr),Y=v=>pt+(hi-v)/(hi-lo)*(H-pt-pb);
+ const path=P.map((x,i)=>(i?'L':'M')+X(x.d).toFixed(1)+' '+Y(x[k]).toFixed(1)).join(' '),first=P[0][k],last=P[P.length-1][k],dl=last-first;
+ return `<div class="mini"><div class="mh"><b>${lab}</b><span class="num">${last}${u}${P.length>1?` <em>(처음 대비 ${sgn(dl)})</em>`:''}</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${lab} 추이: ${P.map(x=>x.d+' '+x[k]+u).join(', ')}"><line x1="${pl}" x2="${W-pr}" y1="${H-pb}" y2="${H-pb}" class="ax"/><path d="${path}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${P.map(x=>`<circle cx="${X(x.d).toFixed(1)}" cy="${Y(x[k]).toFixed(1)}" r="4" fill="${col}" stroke="var(--paper)" stroke-width="2"/><circle cx="${X(x.d).toFixed(1)}" cy="${Y(x[k]).toFixed(1)}" r="12" fill="transparent" class="hit" data-t="${x.d} · ${lab} ${x[k]}${u}"/>`).join('')}<text x="${(X(P[P.length-1].d)+8).toFixed(1)}" y="${(Y(last)+4).toFixed(1)}" class="lbl">${last}</text><text x="${pl}" y="${H-6}" class="tk">${P[0].d.slice(2)}</text>${P.length>1?`<text x="${W-pr}" y="${H-6}" class="tk" text-anchor="end">${P[P.length-1].d.slice(2)}</text>`:''}</svg></div>`}
+function ibFeedback(L){const P=L.ib;if(P.length<2)return[];const a=P[0],b=P[P.length-1],out=[],days=Math.max(1,Math.round((new Date(b.d)-new Date(a.d))/864e5));
+ const D=k=>isFinite(a[k])&&isFinite(b[k])?b[k]-a[k]:null,dw=D('wt'),ds=D('smm'),df=D('fm');
+ out.push(`첫 기록(${a.d}) 대비 ${days}일: `+[dw!=null?`체중 ${sgn(dw)}kg`:'',df!=null?`체지방량 ${sgn(df)}kg`:'',ds!=null?`골격근량 ${sgn(ds)}kg`:''].filter(Boolean).join(' · '));
+ if(dw!=null&&df!=null&&dw<=-0.5&&df/dw>=1)out.push(`체지방이 체중보다 더 빠졌고 제지방은 오히려 ${sgn(dw-df)}kg 늘었습니다. 아주 좋은 양상입니다(리컴프).`);
+ else if(dw!=null&&df!=null&&dw<=-0.5){const fs=df/dw,ls=1-fs;out.push(`빠진 체중 중 체지방 ${Math.round(fs*100)}% · 제지방(근육·수분 등) ${Math.round(ls*100)}%.`+(ls>($('glp').value&&$('glpPh').value!=='stop'?0.25:0.35)?' 제지방 비율이 높습니다.'+($('glp').value&&$('glpPh').value!=='stop'?' 주사제 사용 중 기준(25%)을 넘었으니 단백질과 칼로리를 늘리세요.':'')+' 단백질 목표와 근력운동 강도를 점검하세요(근손실 신호). 측정 조건(수분·식사)도 같았는지 확인하세요.':ls<=0.25?' 체지방 위주로 잘 빠지고 있습니다.':''))}
+ if(dw!=null&&df!=null&&dw>=0.5){const fs=df/dw;out.push(`늘어난 체중 중 체지방 ${Math.round(fs*100)}%.`+(fs>0.6?' 체지방 비중이 높습니다. 하루 150kcal 정도 줌여 보세요.':fs<=0.4?' 제지방 위주로 잘 늘고 있습니다.':''))}
+ if(ds!=null&&ds<=-0.7)out.push('골격근량이 0.7kg 이상 줄었습니다. 아래 식단 체크에서 단백질 끼니를 잘 먹었는지, 근력운동 빈도를 확인하세요.');
+ if(dw!=null&&days>=7&&isFinite(a.wt)){const wk=dw/days*7,p=Math.abs(wk)/a.wt*100;if(wk<0&&p>1)out.push(`주당 ${wk.toFixed(2)}kg(체중의 ${p.toFixed(1)}%)으로 빠른 편입니다. 칼로리 하한과 단백질을 지키세요.`)}
+ return out}
+function renderIb(){const L=myLog();$('p2Name').textContent=mKey();
+ $('ibCharts').innerHTML=mini(L,'wt','체중','kg','var(--s1)')+mini(L,'fm','체지방량','kg','var(--s2)')+mini(L,'smm','골격근량','kg','var(--s3)');
+ const fb=ibFeedback(L);$('ibFb').innerHTML=(fb.length?fb:['인바디 기록이 2개 이상 쌓이면 변화량과 피드백이 나옵니다.']).map(x=>`<li>${escH(x)}</li>`).join('');
+ $('ibTb').innerHTML=[...L.ib].reverse().map(r=>`<tr><td>${r.d}</td>${IBF.map(([k])=>`<td class="n">${isFinite(r[k])?r[k]:''}</td>`).join('')}<td>${escH(r.note||'')}</td><td><button type="button" class="rm" data-d="${r.d}" aria-label="${r.d} 기록 삭제">×</button></td></tr>`).join('')||'<tr><td colspan="9" class="foot">아직 기록이 없습니다</td></tr>'}
+const dayScore=day=>{const vs=Object.values((day&&day.m)||{});if(!vs.length)return null;const tot=Math.max(day.n||0,vs.length);return Math.round(vs.reduce((a,v)=>a+v,0)/(2*tot)*100)};
+const RAMP=['#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#1757ac'],rampC=sc=>RAMP[Math.min(5,Math.floor(sc/100*6))];
+function renderStrip(L){const cells=[];let sum=0,c=0;for(let i=13;i>=0;i--){const d=addDays(today(),-i),sc=dayScore(L.chk[d]);if(sc!=null){sum+=sc;c++}
+  cells.push(`<button type="button" class="cell${d===chkDate?' cur':''}" data-d="${d}" style="background:${sc==null?'var(--line)':rampC(sc)};color:${sc!=null&&sc>=50?'#fff':'var(--ink)'}" aria-label="${d} ${sc==null?'기록 없음':'이행률 '+sc+'%'}"><span>${+d.slice(5,7)}/${+d.slice(8)}</span><b>${sc==null?'–':sc}</b></button>`)}
+ $('chkStrip').innerHTML=cells.join('');$('chkAvg').textContent=c?`최근 14일 중 ${c}일 기록 · 평균 이행률 ${Math.round(sum/c)}%`:'최근 14일 기록 없음'}
+function renderChk(){if(!chkDate)chkDate=today();const L=myLog(),day=L.chk[chkDate]||{m:{}};$('chkD').value=chkDate;
+ $('chkList').innerHTML=lastSched.map((x,i)=>{const key=x.time+' '+x.name,v=day.m[key],menu=((lastMenus[i]&&lastMenus[i].it)||[]).map(([f,g])=>`${f.n} ${g}g`).join(' + ');
+  return `<li><span class="t num">${escH(x.time)}</span><div><b>${escH(x.name)}</b><div class="foot">${escH(menu||'메뉴 없음')}</div></div><div class="seg" role="group" aria-label="${escH(key)} 섭취">${[[2,'잘 먹음'],[1,'일부'],[0,'못 먹음']].map(([s,l])=>`<button type="button" class="sg s${s}${v===s?' on':''}" data-k="${escH(key)}" data-s="${s}" aria-pressed="${v===s}">${l}</button>`).join('')}</div></li>`}).join('');
+ $('chkNote').value=day.note||'';const sc=dayScore(day);$('chkScore').textContent=sc==null?'아직 체크 안 함':`이날 이행률 ${sc}%`;renderStrip(L)}
+const chkSave=fn=>{const L=myLog(),day=L.chk[chkDate]||{m:{}};fn(day);day.n=lastSched.length;if(!Object.keys(day.m).length&&!day.note)delete L.chk[chkDate];else L.chk[chkDate]=day;saveLog(L);renderChk()};
+$('chkList').addEventListener('click',e=>{const b=e.target.closest('.sg');if(!b)return;const k=b.dataset.k,s=+b.dataset.s;chkSave(day=>{if(day.m[k]===s)delete day.m[k];else day.m[k]=s})});
+$('chkAll').addEventListener('click',()=>chkSave(day=>{lastSched.forEach(x=>{day.m[x.time+' '+x.name]=2})}));
+$('chkNote').addEventListener('change',()=>chkSave(day=>{day.note=$('chkNote').value.slice(0,500)}));
+$('chkD').addEventListener('change',()=>{chkDate=$('chkD').value||today();renderChk()});
+$('chkPrev').addEventListener('click',()=>{chkDate=addDays(chkDate,-1);renderChk()});$('chkNext').addEventListener('click',()=>{chkDate=addDays(chkDate,1);renderChk()});
+$('chkStrip').addEventListener('click',e=>{const c=e.target.closest('.cell');if(c){chkDate=c.dataset.d;renderChk()}});
+$('ibAdd').addEventListener('click',()=>{const rec={d:$('ibd_d').value||today(),note:$('ibd_note').value};IBF.forEach(([k])=>rec[k]=$('ibd_'+k).value);if(addIb(rec)){IBF.forEach(([k])=>$('ibd_'+k).value='');$('ibd_note').value='';renderIb();toast('인바디 기록을 추가했습니다')}});
+$('ibTb').addEventListener('click',e=>{const b=e.target.closest('.rm');if(!b)return;const L=myLog();L.ib=L.ib.filter(x=>x.d!==b.dataset.d);saveLog(L);renderIb();toast(`${b.dataset.d} 기록을 삭제했습니다`)});
+$('ibLog').addEventListener('click',()=>{if(addIb(lastIb)){$('ibLog').hidden=true;toast(`${mKey()} 인바디 기록에 추가했습니다 · 2페이지에서 확인하세요`)}});
+{const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.appendChild(tip);
+ $('ibCharts').addEventListener('mousemove',e=>{const h=e.target.closest('.hit');if(!h){tip.hidden=true;return}tip.textContent=h.dataset.t;tip.hidden=false;tip.style.left=(e.clientX+12)+'px';tip.style.top=(e.clientY-32)+'px'});
+ $('ibCharts').addEventListener('mouseleave',()=>{tip.hidden=true})}
+function showPage(p){$('page1').hidden=p!==1;$('page2').hidden=p!==2;$('gapBox').hidden=p!==1;document.querySelectorAll('.tab').forEach(t=>{const on=+t.dataset.p===p;t.classList.toggle('on',on);t.setAttribute('aria-selected',String(on))});if(p===2){$('ibd_d').value=$('ibd_d').value||today();renderIb();renderChk()}window.scrollTo(0,0)}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>showPage(+t.dataset.p)));
+window.dietBind=a=>{ATH=a;const sv=document.querySelector('header .saved');if(sv)sv.style.display='none';
+ let s=a.snap;if(!s){s={...DEF};if(a.coach){if(a.coach.wt)s.wt=String(a.coach.wt);if(a.coach.bf)s.bf=String(a.coach.bf)}}
+ load({...s,name:a.name});
+ if(!$('page2').hidden){renderIb();renderChk()}};
+// ---- 주차별 식단 기록 ----
+const PLK='dietrx_plans';
+const curAth=()=>(typeof ATH!=='undefined'&&ATH)?ATH:null;
+const plansGet=()=>{const a=curAth();if(a)return Array.isArray(a.plans)?a.plans:[];try{return (JSON.parse(localStorage.getItem(PLK)||'{}')[mKey()])||[]}catch(e){return[]}};
+const plansSet=L=>{const a=curAth();if(a){a.plans=L;try{parent.dietSave(a.id,{plans:L})}catch(e){}return}try{const A=JSON.parse(localStorage.getItem(PLK)||'{}');A[mKey()]=L;localStorage.setItem(PLK,JSON.stringify(A))}catch(e){toast('저장 공간이 부족해 저장하지 못했습니다')}};
+let plPrev=null;
+function renderPlans(){try{const L=plansGet().slice().sort((a,b)=>(+b.wk||0)-(+a.wk||0)||((b.at||0)-(a.at||0)));
+ $('plWho').textContent=(curAth()?curAth().name:mKey())+' · '+L.length+'개';
+ if(!$('plWk').value||$('plWk').dataset.auto==='1'){$('plWk').value=String(L.reduce((m,p)=>Math.max(m,+p.wk||0),0)+1);$('plWk').dataset.auto='1'}
+ $('plList').innerHTML=L.length?L.map(p=>`<li><div class="plh"><b>${esc(p.wk)}주차</b><span class="foot">${esc(p.d||'')} 저장</span><span class="foot">${esc(p.sum||'')}</span><span class="act"><button type="button" class="sg" data-po="${esc(p.id)}">이 식단 열기</button><button type="button" class="rm" data-pd="${esc(p.id)}" aria-label="${esc(p.wk)}주차 기록 삭제">×</button></span></div>${p.memo?`<div class="foot">메모: ${esc(p.memo)}</div>`:''}<details><summary>식단 보기</summary><pre class="plm">${esc(p.menu||'')}</pre></details></li>`).join(''):'<li class="foot">아직 저장한 식단이 없습니다. 식단을 다 짠 뒤 "이번 식단 저장"을 누르세요.</li>'}catch(e){}}
+$('plWk').addEventListener('input',()=>{$('plWk').dataset.auto=''});
+$('plSave').addEventListener('click',()=>{const o=calc(),wk=String(Math.max(1,Math.round(+$('plWk').value||1)));
+ const menu=lastSched.map((x,i)=>`${x.time} ${x.name} → ${((lastMenus[i]&&lastMenus[i].it)||[]).map(([f,g])=>f.n+' '+g+'g').join(' + ')||'자유 구성'}`).join('\n');
+ const sum=`${fmt(o.target)}kcal · 단 ${fmt(o.P)} · 탄 ${fmt(o.C)} · 지 ${fmt(o.F)}g · ${lastSched.length}끼`+(o.d.glp?` · ${GLPN[o.d.glp]} ${GLPP[o.d.glpPh]||''}`:'')+(o.d.wt?` · ${o.d.wt}kg`:'');
+ const old=plansGet(),L=old.filter(p=>String(p.wk)!==wk),rep=L.length!==old.length;
+ L.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),wk,d:ymd(new Date()),at:Date.now(),memo:$('plMemo').value.trim().slice(0,200),sum,menu,snap:snap()});
+ plansSet(L);$('plMemo').value='';$('plWk').dataset.auto='1';renderPlans();toast(`${wk}주차 식단을 ${rep?'덮어써서 ':''}저장했습니다`)});
+$('plList').addEventListener('click',e=>{const ob=e.target.closest('[data-po]');if(ob){const p=plansGet().find(x=>x.id===ob.dataset.po);if(!p||!p.snap)return;plPrev=snap();load({...p.snap,name:$('name').value});$('plUndo').hidden=false;toast(`${p.wk}주차 식단을 열었습니다`);$('page1').scrollIntoView({block:'start'});return}
+ const dl=e.target.closest('[data-pd]');if(dl){if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent='한 번 더 눌러 삭제';setTimeout(()=>{if(dl.isConnected){dl.dataset.sure='';dl.textContent='×'}},3000);return}plansSet(plansGet().filter(x=>x.id!==dl.dataset.pd));renderPlans();toast('기록을 삭제했습니다')}});
+
+function renderMove(){try{const a=curAth(),L=(parent.dietAthletes?parent.dietAthletes():[]).filter(x=>!a||x.id!==a.id);
+ $('mvRow').hidden=!a;$('mvTo').innerHTML=L.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+ if(RESCUE&&a){$('rsGo').hidden=false;$('rsGo').textContent=`이 브라우저에 남아 있던 식단(${RESCUE.name||'이름 없음'}${RESCUE.wt?' · '+RESCUE.wt+'kg':''}) 불러오기`}else $('rsGo').hidden=true}catch(e){}}
+$('mvGo').addEventListener('click',()=>{const a=curAth(),to=$('mvTo').value;if(!a||!to)return;const nm=$('mvTo').selectedOptions[0].textContent;
+ if($('mvGo').dataset.sure!=='1'){$('mvGo').dataset.sure='1';$('mvGo').textContent=`한 번 더 누르면 ${nm} 선수의 식단을 덮어씁니다`;setTimeout(()=>{$('mvGo').dataset.sure='';$('mvGo').textContent='지금 식단·기록을 이 선수로 복사'},4000);return}
+ $('mvGo').dataset.sure='';$('mvGo').textContent='지금 식단·기록을 이 선수로 복사';
+ try{parent.dietSave(a.id,{snap:snap(),plans:plansGet(),log:myLog()});const ok=parent.dietCopy(to);toast(ok?`${a.name}의 식단·주차 기록·인바디 기록을 ${nm} 선수로 복사했습니다`:'복사하지 못했습니다')}catch(e){toast('복사하지 못했습니다')}});
+$('rsGo').addEventListener('click',()=>{const a=curAth();if(!a||!RESCUE)return;plPrev=snap();const nm=RESCUE.name;load({...RESCUE,name:a.name});
+ try{const lg=nm&&logAll()[nm];if(lg&&(lg.ib||[]).length&&!myLog().ib.length)saveLog(lg);const P=JSON.parse(localStorage.getItem(PLK)||'{}')[nm];if(Array.isArray(P)&&P.length&&!plansGet().length)plansSet(P)}catch(e){}
+ $('plUndo').hidden=false;renderPlans();toast(`남아 있던 식단을 ${a.name} 선수에게 불러와 저장했습니다`)});
+$('plUndo').addEventListener('click',()=>{if(!plPrev)return;load(plPrev);plPrev=null;$('plUndo').hidden=true;toast('열기 전 식단으로 되돌렸습니다')});
+initAI();
+DEF=snap();
+let last=null;try{last=JSON.parse(localStorage.getItem('dietrx_last')||'null')}catch(e){}
+if(last)load(last);else render();
+}
+{const P2=()=>document.getElementById('page2');
+ const filesOf=cd=>{if(!cd)return[];let fs=[...(cd.files||[])];if(!fs.length)fs=[...(cd.items||[])].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);return fs};
+ const isPdf=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
+ const note=m=>{const el=document.getElementById(P2().hidden?'ibMsg':'p2Msg');if(el)el.textContent=m};
+ let pdfjs=null;
+ async function pdfToImgs(f){if(!pdfjs){pdfjs=await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs');pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs'}
+  const doc=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise,out=[];
+  for(let p=1;p<=Math.min(doc.numPages,2);p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+   out.push(await new Promise(r=>c.toBlob(b=>r(new File([b],'inbody-'+p+'.jpg',{type:'image/jpeg'})),'image/jpeg',0.9)))}
+  return out}
+ const extImg=/\.(png|jpe?g|gif|webp|bmp|heic|heif)$/i,sniff=async f=>{try{const h=new Uint8Array(await f.slice(0,12).arrayBuffer());if(h[0]===0x89&&h[1]===0x50)return'image/png';if(h[0]===0xFF&&h[1]===0xD8)return'image/jpeg';if(h[0]===0x47&&h[1]===0x49)return'image/gif';if(h[8]===0x57&&h[9]===0x45)return'image/webp';if(h[0]===0x42&&h[1]===0x4D)return'image/bmp';if(h[0]===0x25&&h[1]===0x50)return'application/pdf'}catch(e){}return''};
+ window.dietToImgs=async fs=>{const out=[];for(let f of fs){let t=f.type||'';if(!t.startsWith('image/')&&!isPdf(f)){const st=await sniff(f);if(st)t=st;else if(extImg.test(f.name||''))t='image/'+((f.name.match(extImg)[1]||'png').toLowerCase().replace('jpg','jpeg'))}
+  if(t!==(f.type||'')){try{f=new File([f],f.name||'image',{type:t})}catch(e){}}
+  if(t.startsWith('image/'))out.push(f);else if(isPdf(f)){note('PDF를 사진으로 바꾸는 중…');try{out.push(...await pdfToImgs(f))}catch(e){note('PDF를 열지 못했습니다. 결과지를 화면 캡처(윈도우 Win+Shift+S)해서 붙여넣어 주세요.')}}}return out};
+ window.dietPaste=async fs=>{const im=await window.dietToImgs(fs);if(!im.length)return false;
+  if(!P2().hidden&&window.__p2Add){window.__p2Add(im);return true}
+  if(P2().hidden&&window.__ibAdd){window.__ibAdd(im);return true}
+  if(P2().hidden){window.__ibQ=[...(window.__ibQ||[]),...im].slice(0,4);const fe=document.getElementById('ibFiles');if(fe)fe.textContent='사진 '+window.__ibQ.length+'장 준비됨';note('사진 '+window.__ibQ.length+'장 준비됨 · AI 연결이 끝나면 자동으로 읽을 준비가 됩니다. "자동 입력"을 누르세요');return true}
+  return false};
+ document.getElementById('ibGo').addEventListener('click',()=>{if(!window.__ibAdd&&(window.__ibQ||[]).length)note('AI 연결을 기다리는 중입니다. 몇 초 뒤 다시 눌러 주세요.')});
+ document.addEventListener('paste',async e=>{const cd=e.clipboardData,fs=filesOf(cd),inBox=e.target&&e.target.closest&&e.target.closest('#ibBox,#p2Paste');
+  if(!fs.length){if(inBox&&!(cd&&cd.getData('text')))note('붙여넣은 내용에 사진이 없습니다. 결과지 사진을 열어 "이미지 복사"하거나 화면 캡처(Win+Shift+S)한 뒤 붙여넣어 주세요. 파일은 "파일 선택"으로 올려도 됩니다.');return}
+  e.preventDefault();const ok=await window.dietPaste(fs);
+  if(!ok){const im=await window.dietToImgs(fs);note(im.length?'사진은 받았지만 이 화면에서 AI 사진 읽기를 아직 쓸 수 없습니다. 페이지를 새로고침한 뒤 다시 붙여넣어 주세요.':'붙여넣은 파일('+fs.map(f=>(f.name||'이름 없음')+' '+(f.type||'형식 없음')).join(', ')+')을 사진으로 읽지 못했습니다. 결과지를 화면 캡처해서 붙여넣어 주세요.')}});}
+</script>
+</body>
+</html>
