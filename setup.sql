@@ -83,6 +83,9 @@ create policy trainers_self on public.trainers for select to authenticated using
 drop policy if exists links_self on public.member_links;
 create policy links_self on public.member_links for select to authenticated using (uid = auth.uid() or public.is_trainer());
 
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select on public.trainers, public.member_links to authenticated;
 grant execute on function public.is_trainer, public.my_ath, public.claim_trainer, public.join_with_code(text) to authenticated;
 
 -- 5) 실시간 반영
