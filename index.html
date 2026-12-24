@@ -1869,7 +1869,7 @@ $('tabM').addEventListener('click',e=>{e.preventDefault();if(!S.cur){toast('먼�
 
 /* 선수 정보 창: 회원 코드 */
 $('aCodeNew').onclick=()=>{$('aCode').value=newCode()};
-$('aCodeCopy').onclick=async()=>{const n=$('aName').value.trim(),c=normCode($('aCode').value);if(!c)return;const t=`${n?n+'님, ':''}온라인 코칭 기록장 안내드려요.\n1) 보내드린 링크를 열어 주세요.\n2) 회원 코드 ${c} 를 입력하면 내 일정과 기록만 보입니다.\n3) 매일 ‘오늘 기록’, 매주 ‘주간 체크인’을 제출해 주세요.`;
+$('aCodeCopy').onclick=async()=>{const n=$('aName').value.trim(),c=normCode($('aCode').value);if(!c)return;const t=`${n?n+'님, ':''}온라인 코칭 기록장 안내드려요.\n1) 이 주소를 열어 주세요: ${location.origin+location.pathname}\n2) 회원 코드 ${c} 를 입력하면 내 일정과 기록만 보입니다.\n3) 매일 ‘오늘 기록’, 매주 ‘주간 체크인’을 제출해 주세요.\n4) 화면의 ‘홈 화면에 앱 설치’를 누르면 앱처럼 쓸 수 있어요.`;
   try{await navigator.clipboard.writeText(t);$('aCodeCopy').textContent='복사됨'}catch(e){prompt('복사해서 보내세요',t)}setTimeout(()=>$('aCodeCopy').textContent='안내 문구 복사',2000)};
 
 /* ---------- 클라우드 앱 전용 (Supabase) ---------- */
