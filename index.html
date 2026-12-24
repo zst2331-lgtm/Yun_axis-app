@@ -259,6 +259,7 @@ input[type=range]{width:100%;accent-color:#d6335b;min-height:44px}
 .wcard details summary{cursor:pointer;font-weight:700;min-height:32px}
 /* ---------- v2: online coaching ---------- */
 #wAI,#wAIStop,[data-act=ai]{display:none!important}
+.minst{margin-top:8px;width:100%;min-height:40px;border:2px dashed #04140d;background:#ffffff66;color:#04140d;border-radius:10px;font-weight:800;font-size:14px}
 body:not(.mode-t) header,body:not(.mode-t) main,body:not(.mode-t) section.pg2,body:not(.mode-t) section.pg3,body:not(.mode-t) #status{display:none!important}
 body.mode-t #mem{display:none!important}
 #mem{max-width:560px;margin:0 auto;padding:0 0 40px;min-height:100dvh}
@@ -526,6 +527,7 @@ body.mode-t #mem{display:none!important}
     <h1 id="mHi">BMS</h1>
     <div class="msub" id="mSub">불러오는 중…</div>
     <nav class="mtabs" id="mTabs" hidden><button type="button" data-mt="today" aria-pressed="true">오늘</button><button type="button" data-mt="week" aria-pressed="false">주간 체크인</button><button type="button" data-mt="fb" aria-pressed="false">코치 피드백</button></nav>
+    <button type="button" id="mInst2" class="minst" hidden>홈 화면에 앱 설치하기</button>
   </div>
   <div id="mWarn" class="mbody" hidden></div>
   <div id="mLogin" class="mlogin" hidden>
@@ -592,7 +594,8 @@ body.mode-t #mem{display:none!important}
 <dialog id="instHelp"><form method="dialog" onsubmit="return false">
   <h3>홈 화면에 앱 설치</h3>
   <p><b>아이폰 (사파리)</b><br>아래쪽 <b>공유 버튼(□↑)</b> → <b>홈 화면에 추가</b> → 추가</p>
-  <p><b>안드로이드 (크롬)</b><br>오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> 또는 <b>앱 설치</b></p>
+  <p><b>안드로이드 (크롬)</b><br>오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b> → <b>설치</b> (또는 <b>앱 설치</b>)</p>
+  <p><b>삼성 인터넷</b><br>아래 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b></p>
   <div class="acts"><button type="button" class="btn pri" id="ihX">확인</button></div>
 </form></dialog>
 <div id="toast" role="status" hidden></div>
@@ -1893,9 +1896,9 @@ if(window.OMT){
   /* 홈 화면 설치 */
   let bip=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;$('mInst').hidden=false;$('tInst').hidden=false});
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
-  if(ios&&!standalone){$('mInst').hidden=false}
-  const inst=async()=>{if(bip){bip.prompt();await bip.userChoice.catch(()=>{});bip=null;$('mInst').hidden=true;$('tInst').hidden=true}else $('instHelp').showModal()};
-  $('mInst').onclick=inst;$('tInst').onclick=inst;$('ihX').onclick=()=>$('instHelp').close();
+  if(!standalone){$('mInst2').hidden=false;if(ios)$('mInst').hidden=false}
+  const inst=async()=>{if(bip){bip.prompt();await bip.userChoice.catch(()=>{});bip=null;$('mInst').hidden=true;$('tInst').hidden=true;$('mInst2').hidden=true}else $('instHelp').showModal()};
+  $('mInst').onclick=inst;$('mInst2').onclick=inst;$('tInst').onclick=inst;$('ihX').onclick=()=>$('instHelp').close();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 
