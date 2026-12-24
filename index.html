@@ -9,11 +9,11 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="OMT 코칭">
+<meta name="apple-mobile-web-app-title" content="BMS">
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
 <script src="omt-cloud.js"></script>
-<title>OMT 코칭</title>
+<title>BMS · Be More Solid</title>
 <meta name="claude:search" content="선수별 투약·보충제 스케줄을 월간/주간 캘린더로 관리하고, 3페이지에서 체성분·운동량·질환에 맞춘 하루 칼로리와 식단 시간표를 만들며, 4페이지에서 운동 앱 기록을 붙여넣어 종목·세트·볼륨을 저장하며, 2페이지에서 인바디 기록지 형식으로 주차별 체성분·피드백·훈련을 기록하는 코칭 도구입니다. 약물명, 용량, 복용 시간, 주기(매일, 격일, 요일별, 사이클 on/off)를 직접 입력하고 날짜별로 복용 완료를 체크합니다. 흰 바탕에 에메랄드와 연분홍 블록으로 된 약 상자 라벨 같은 디자인의 복약 플래너입니다. 회원은 코드를 넣어 휴대폰에서 오늘 할 일 체크, 체중·식단 기록, 주간 체크인과 체형 사진 제출을 하고 코치 피드백을 받는 온라인 코칭 버전입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
@@ -523,7 +523,7 @@ body.mode-t #mem{display:none!important}
 <div id="mem">
   <div class="mpv" id="mPv" hidden><span>트레이너 미리보기: 회원에게 이렇게 보입니다</span><button type="button" id="mPvX">트레이너 화면으로</button></div>
   <div class="mtop">
-    <h1 id="mHi">온라인 코칭</h1>
+    <h1 id="mHi">BMS</h1>
     <div class="msub" id="mSub">불러오는 중…</div>
     <nav class="mtabs" id="mTabs" hidden><button type="button" data-mt="today" aria-pressed="true">오늘</button><button type="button" data-mt="week" aria-pressed="false">주간 체크인</button><button type="button" data-mt="fb" aria-pressed="false">코치 피드백</button></nav>
   </div>
@@ -1694,7 +1694,7 @@ function renderMember(full){
   if(a)S.cur=a.id;
   ['mLogin','mToday','mWeek','mFb'].forEach(x=>$(x).hidden=true);$('mTabs').hidden=!a;
   if(!a){
-    $('mHi').textContent='온라인 코칭';$('mSub').textContent=loading?'불러오는 중…':'회원 전용 기록장';
+    $('mHi').textContent='BMS';$('mSub').textContent=loading?'불러오는 중…':'Be More Solid · 회원 전용 기록장';
     if(!loading||!M.ath){$('mLogin').hidden=false}
     renderMWarn();return;
   }
@@ -1869,7 +1869,7 @@ $('tabM').addEventListener('click',e=>{e.preventDefault();if(!S.cur){toast('먼�
 
 /* 선수 정보 창: 회원 코드 */
 $('aCodeNew').onclick=()=>{$('aCode').value=newCode()};
-$('aCodeCopy').onclick=async()=>{const n=$('aName').value.trim(),c=normCode($('aCode').value);if(!c)return;const t=`${n?n+'님, ':''}온라인 코칭 기록장 안내드려요.\n1) 이 주소를 열어 주세요: ${location.origin+location.pathname}\n2) 회원 코드 ${c} 를 입력하면 내 일정과 기록만 보입니다.\n3) 매일 ‘오늘 기록’, 매주 ‘주간 체크인’을 제출해 주세요.\n4) 화면의 ‘홈 화면에 앱 설치’를 누르면 앱처럼 쓸 수 있어요.`;
+$('aCodeCopy').onclick=async()=>{const n=$('aName').value.trim(),c=normCode($('aCode').value);if(!c)return;const t=`${n?n+'님, ':''}BMS(Be More Solid) 코칭 기록장 안내드려요.\n1) 이 주소를 열어 주세요: ${location.origin+location.pathname}\n2) 회원 코드 ${c} 를 입력하면 내 일정과 기록만 보입니다.\n3) 매일 ‘오늘 기록’, 매주 ‘주간 체크인’을 제출해 주세요.\n4) 화면의 ‘홈 화면에 앱 설치’를 누르면 앱처럼 쓸 수 있어요.`;
   try{await navigator.clipboard.writeText(t);$('aCodeCopy').textContent='복사됨'}catch(e){prompt('복사해서 보내세요',t)}setTimeout(()=>$('aCodeCopy').textContent='안내 문구 복사',2000)};
 
 /* ---------- 클라우드 앱 전용 (Supabase) ---------- */
