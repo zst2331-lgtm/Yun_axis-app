@@ -1247,6 +1247,22 @@ function ktData(){
   return {athlete:ath?ath.name:'',period:ymd(a)+' ~ '+ymd(b),weekLabel:wk?wk.label+'주차':'',today:ymd(new Date()),meds:out};
 }
 $('ktStop').onclick=()=>ktCtl&&ktCtl.abort();
+function ktTemplate(data){
+  const tone=$('ktTone').value,short=tone==='짧고 간결하게',friendly=tone==='친근한 존댓말';
+  const FL={dose:'용량',pat:'주기',days:'요일',start:'시작일',end:'종료일',name:'이름',route:'방법'};
+  const L=[];
+  L.push(short?`[${data.athlete}] ${data.period}${data.weekLabel?' ('+data.weekLabel+')':''} 스텍 안내`:`${data.athlete}님, 안녕하세요${friendly?'!':'.'} ${data.period}${data.weekLabel?' ('+data.weekLabel+')':''} 스텍 일정 안내드립니다.`);
+  L.push('','1) 용량 변화');
+  const ch=[];for(const m of data.meds){const last=(m.changeHistory||[]).slice(-1)[0];if(last)for(const x of last.changes||[])ch.push(`▪ ${m.name} ${FL[x.field]||x.field}: ${x.from||'-'} → ${x.to||'-'}`);
+    for(const o of m.sameNameOtherEntries||[])if(o.dose&&o.dose!==m.dose)ch.push(`▪ ${m.name}: ${o.dose} → ${m.dose||'-'}`)}
+  L.push(...(ch.length?[...new Set(ch)]:['▪ 이번 기간 용량 변화 없음']));
+  L.push('','2) 주기와 빈도');
+  for(const m of data.meds){L.push(`▪ ${m.name}${m.dose?' '+m.dose:''}${m.route?' ('+m.route+')':''} · ${m.pattern}`);if(m.count)L.push(`   ${m.datesInPeriod.join(', ')} (총 ${m.count}회)`)}
+  const why=$('ktWhy').value.trim()||data.meds.map(m=>m.memo).filter(Boolean).join(' / ');
+  L.push('','3) 이렇게 한 이유',why||'[이유 입력]');
+  L.push('',short?'복용 후 체크, 이상 있으면 바로 연락 주세요.':friendly?'복용하시면 앱에서 체크해 주시고, 몸에 이상한 느낌 있으면 바로 연락 주세요!':'복용 후 앱에서 체크 부탁드리며, 이상 증상이 있으면 바로 연락 주시기 바랍니다.');
+  return L.join('\n');
+}
 $('ktGo').onclick=async()=>{
   if(!aiFn){$('ktOut').value='이 화면에서는 AI를 쓸 수 없습니다.';return}
   if(!S.cur){$('ktOut').value='먼저 선수를 선택해 주세요.';return}
@@ -1266,7 +1282,7 @@ $('ktGo').onclick=async()=>{
 데이터: ${JSON.stringify(data)}`;
   $('ktGo').disabled=true;$('ktStop').hidden=false;$('ktOut').value='작성 중…';ktCtl=new AbortController();
   try{await aiFn(prompt,{cache:false,signal:ktCtl.signal,onText:({text})=>{$('ktOut').value=text}})}
-  catch(err){const c=err&&err.code;$('ktOut').value=c==='cancelled'?(err.text||''):c==='rate_limited'?'요청이 많습니다. 잠시 후 다시 시도해 주세요.':(err&&err.text)||'문구를 만들지 못했습니다. 다시 시도해 주세요.'}
+  catch(err){const c=err&&err.code;if(['ai_setup','ai_key','ai_auth','network','not_granted'].includes(c)){$('ktOut').value=ktTemplate(data);toast('AI 없이 기본 양식으로 만들었어요. 필요한 부분만 고쳐서 보내세요.');return}$('ktOut').value=c==='cancelled'?(err.text||''):c==='rate_limited'?'요청이 많습니다. 잠시 후 다시 시도해 주세요.':(err&&err.text)||'문구를 만들지 못했습니다. 다시 시도해 주세요.'}
   finally{$('ktGo').disabled=false;$('ktStop').hidden=true}
 };
 $('ktCopy').onclick=async()=>{const t=$('ktOut').value.trim();if(!t)return;
