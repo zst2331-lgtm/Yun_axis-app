@@ -427,6 +427,7 @@ body.mode-t #mem{display:none!important}
         <div class="acts2" style="justify-content:flex-start">
           <button class="btn sm" id="expBtn">백업 파일 저장</button>
           <button class="btn sm" id="impBtn">백업 불러오기</button>
+          <button class="btn sm pri" id="exBtn">Claude 분석용 코칭 기록 저장</button>
           <button class="btn sm rm" id="clrBtn">월별 일괄 삭제</button>
           <button class="btn sm" id="tInst" hidden>이 기기에 앱 설치</button>
           <button class="btn sm" id="tOut">로그아웃</button>
@@ -700,6 +701,30 @@ body.mode-t #mem{display:none!important}
   </form>
 </dialog>
 
+<dialog id="exDlg">
+  <form method="dialog" onsubmit="return false">
+    <h3>Claude 분석용 코칭 기록 저장</h3>
+    <p class="note">정한 기간의 운동 계획·실제 운동·회원 기록·체크인·피드백·코칭 리포트·스텍·식단을 한 파일로 저장해요. 이 파일을 Claude 채팅에 올리고 "분석해줘"라고 하면 돼요.</p>
+    <div class="row">
+      <label>회원<select id="exWho"><option value="cur">지금 보고 있는 회원</option><option value="all">모든 회원</option></select></label>
+      <label>기간<select id="exRange"><option value="1">최근 1달</option><option value="3">최근 3달</option><option value="6">최근 6달</option><option value="12">최근 1년</option><option value="c">직접 정하기</option></select></label>
+    </div>
+    <div class="row" id="exCustom" hidden><label>시작<input type="date" id="exA"></label><label>끝<input type="date" id="exB"></label></div>
+    <label class="fl"><span>Claude에게 물어볼 것 (파일 맨 위에 들어가요)</span><textarea id="exQ" rows="6" maxlength="3000">이 파일은 내가 트레이너로서 회원을 코칭한 기록이야. 아래를 분석해줘.
+1. 어떤 운동(종목·부위)을 가장 많이 시켰는지, 횟수와 비율로
+2. 내 프로그램이 어떤 훈련법·분할·강도 방식에 가까운지 (근거가 된 기록 예시와 함께)
+3. 회원 목표를 이루려면 무엇을 보완해야 하는지 (운동 구성, 볼륨·강도, 회복, 식단, 체크인 피드백 측면)
+4. 회원이 실제로 한 것과 계획의 차이, 꾸준함
+5. 다음 4주에 바꾸면 좋을 점을 구체적으로
+기록에 없는 내용은 추측하지 말고 "기록 없음"이라고 적어줘.</textarea></label>
+    <p class="note" id="exInfo"></p>
+    <div class="acts">
+      <button type="button" class="btn" id="exX">닫기</button>
+      <button type="button" class="btn" id="exCopy">글로 복사</button>
+      <button type="button" class="btn pri" id="exGo">파일로 저장</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="clrDlg">
   <form id="clrForm" method="dialog">
     <h3>월별 약물 일괄 삭제</h3>
@@ -1225,6 +1250,52 @@ function showPlan(bot,acts){{
       row.append(ok,no);bot.append(ul,row);
 }}
 
+
+
+/* ---------- Claude 분석용 코칭 기록 ---------- */
+function exPeriod(){const v=$('exRange').value,t=new Date();if(v==='c')return [$('exA').value,$('exB').value];const a=new Date(t);a.setMonth(a.getMonth()-(+v));return [ymd(a),ymd(t)]}
+function exBuild(){
+  const [A,B]=exPeriod();if(!isDate(A)||!isDate(B)||A>B)return null;
+  const who=$('exWho').value==='all'?S.athletes:S.athletes.filter(a=>a.id===S.cur);
+  const inR=d=>d&&d>=A&&d<=B,L=[];
+  L.push('# BMS 코칭 기록 ('+A+' ~ '+B+')','','## 분석 요청',$('exQ').value.trim(),'','표기: 계획 = 트레이너가 넣은 훈련 계획(아직 안 한 것), 운동 = 실제 한 운동, 케어 = 세트 없는 관리·재활 기록.','');
+  let nW=0,nD=0;
+  for(const a of who){
+    L.push('---','','# 회원: '+a.name+(a.memo?' ('+String(a.memo).replace(/\n/g,' ')+')':''),'');
+    const co=Object.entries(S.coach).filter(([k,v])=>k.startsWith(a.id+'_')&&v&&inR(k.slice(a.id.length+1))).sort();
+    if(co.length){L.push('## 주간 코칭 리포트');for(const [k,c] of co){const f=c.fb||{},tr=c.tr||{};
+      L.push('- '+k.slice(a.id.length+1)+' 주: '+[c.goal&&'목표 '+c.goal,c.target&&'목표체중 '+c.target+'kg',c.weight&&'체중 '+c.weight+'kg',c.smm&&'골격근 '+c.smm+'kg',c.fat&&'체지방 '+c.fat+'kg',c.pbf&&'체지방률 '+c.pbf+'%'].filter(Boolean).join(', '));
+      const fb=[f.cond&&'컨디션 '+f.cond,f.appetite&&'식욕 '+f.appetite,f.sleep&&'수면 '+f.sleep,f.pain&&'통증 '+f.pain,f.how&&'소감 '+f.how,f.change&&'변화 '+f.change].filter(Boolean);if(fb.length)L.push('  - 피드백: '+fb.join(' / '));
+      const t=[tr.sessions&&'세션 '+tr.sessions,tr.split&&'분할 '+tr.split,tr.load&&'부하 '+tr.load,tr.rpe&&'RPE '+tr.rpe,(tr.lifts||[]).filter(x=>x&&x.name).map(x=>x.name+' '+(x.kg||'')+'kg×'+(x.reps||'')).join(', '),tr.comment&&'코멘트 '+tr.comment,tr.next&&'다음 '+tr.next].filter(Boolean);if(t.length)L.push('  - 훈련: '+t.join(' / '))}L.push('')}
+    const wo=Object.values(S.wo).filter(w=>w&&w.ath===a.id&&inR(w.date)).sort((x,y)=>x.date<y.date?-1:x.date>y.date?1:0);
+    L.push('## 운동 ('+wo.length+'건)');
+    for(const w of wo){nW++;const ty=w.type==='plan'?'계획':w.type==='care'?'케어':'운동';
+      L.push('- '+w.date+'('+DOW[parse(w.date).getDay()]+') ['+ty+'] '+(w.title||'')+(w.min?' · '+w.min+'분':'')+(w.vol?' · 볼륨 '+w.vol:''));
+      for(const x of w.ex||[])L.push('  - '+x.name+': '+setsText(x.sets||[]));
+      if(w.memo)L.push('  - 메모: '+String(w.memo).replace(/\n+/g,' / ').slice(0,800));
+      if(w.ev&&w.ev.summary)L.push('  - AI 평가: '+w.ev.summary)}
+    if(!wo.length)L.push('- 기록 없음');L.push('');
+    const dl=Object.values(S.daily).filter(d=>d&&d.ath===a.id&&inR(d.date)).sort((x,y)=>x.date<y.date?-1:1);
+    L.push('## 매일 기록 ('+dl.length+'일)');
+    for(const d of dl){nD++;const p=[d.w&&'체중 '+d.w+'kg',d.sleep&&'수면 '+d.sleep,d.fat&&'피로도 '+d.fat+'/5',d.wdone&&'운동 완료',d.meals&&Object.keys(d.meals).length&&'식단 체크 '+Object.keys(d.meals).length+'끼',d.lvl&&'훈련 수준 '+d.lvl,d.water&&'수분 '+d.water,(d.photos||[]).length&&'식단 사진 '+d.photos.length+'장',(d.bphotos||[]).length&&'바디체크 사진 '+d.bphotos.length+'장'].filter(Boolean);
+      L.push('- '+d.date+': '+(p.join(', ')||'-'));if(d.wlog)L.push('  - 운동 기록: '+String(d.wlog).replace(/\n+/g,' / ').slice(0,800));if(d.eat)L.push('  - 먹은 것: '+String(d.eat).replace(/\n+/g,' / ').slice(0,500));if(d.memo)L.push('  - 메모: '+String(d.memo).replace(/\n+/g,' / ').slice(0,500))}
+    if(!dl.length)L.push('- 기록 없음');L.push('');
+    const ck=Object.entries(S.chk).filter(([k,c])=>c&&c.ath===a.id&&inR(k.slice(a.id.length+1)));
+    if(ck.length){L.push('## 주간 체크인');for(const [k,c] of ck.sort()){L.push('- '+k.slice(a.id.length+1)+' 주'+(c.submitted?'':' (미제출)')+': '+[c.weight&&'체중 '+c.weight+'kg',c.sleep&&'수면 '+c.sleep,c.cond&&'컨디션 '+c.cond+'/5',c.appetite&&'식욕 '+c.appetite,c.diet&&'식단 지킴 '+c.diet+'%',c.sessions&&'운동 '+c.sessions+'회'].filter(Boolean).join(', '));
+      if(c.pain)L.push('  - 통증: '+c.pain);if(c.how)L.push('  - 소감: '+c.how);if(c.q)L.push('  - 질문: '+c.q);if(c.fb)L.push('  - 코치 피드백: '+String(c.fb).replace(/\n+/g,' / '))}L.push('')}
+    const md=S.meds.filter(m=>m.ath===a.id&&(!m.end||m.end>=A)&&(!m.start||m.start<=B));
+    if(md.length){L.push('## 스텍·보충제');for(const m of md)L.push('- '+m.name+(m.dose?' '+m.dose:'')+(m.route?' ('+m.route+')':'')+' · '+patText(m)+' · '+(m.start||'')+' ~ '+(m.end||'')+(m.memo?' · '+m.memo:''));L.push('')}
+    const D=S.diet[a.id];if(D&&Array.isArray(D.menu)&&D.menu.length){L.push('## 식단 (현재 제공 식단)');for(const x of D.menu)L.push('- '+x);L.push('')}
+  }
+  return {text:L.join('\n'),A,B,nW,nD,name:who.length===1?who[0].name:'전체회원'};
+}
+function exInfo(){const r=exBuild();$('exCustom').hidden=$('exRange').value!=='c';$('exInfo').textContent=r?`${r.A} ~ ${r.B} · 운동 ${r.nW}건 · 매일 기록 ${r.nD}일 포함`:'기간을 정해 주세요.'}
+$('exBtn').onclick=()=>{if(!S.athletes.length)return toast('먼저 회원을 추가해 주세요.');const t=new Date(),a=new Date(t);a.setMonth(a.getMonth()-1);if(!$('exA').value){$('exA').value=ymd(a);$('exB').value=ymd(t)}exInfo();$('exDlg').showModal()};
+['exWho','exRange','exA','exB'].forEach(id=>$(id).addEventListener('change',exInfo));
+$('exX').onclick=()=>$('exDlg').close();
+$('exGo').onclick=()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');
+  const url=URL.createObjectURL(new Blob([r.text],{type:'text/markdown;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`BMS_coaching_${r.A}_${r.B}.md`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('파일을 저장했어요. Claude 채팅에 올리고 "분석해줘"라고 하세요.')};
+$('exCopy').onclick=async()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');try{await navigator.clipboard.writeText(r.text);toast('복사했어요. Claude 채팅에 붙여넣으세요.')}catch(e){toast('복사가 막혀 있어요. 파일로 저장을 눌러 주세요.')}};
 
 /* ---------- KakaoTalk message ---------- */
 let ktCtl=null;
