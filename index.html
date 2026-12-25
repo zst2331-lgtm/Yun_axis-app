@@ -284,7 +284,11 @@ body.mode-t #mem{display:none!important}
 .mym .g i{display:block;aspect-ratio:1;border-radius:3px;font-size:8px;font-style:normal;text-align:center;line-height:1.9;color:var(--mute)}
 .mym .g i.w{background:#00a86b;color:#fff}.mym .g i.c{background:#2f6fed;color:#fff}.mym .g i.p{box-shadow:inset 0 0 0 1px #00a86b;color:var(--emd)}.mym .g i.s{border-bottom:3px solid #e8457a}.mym .g i.td{outline:2px solid var(--ink)}
 .mym small{display:block;margin-top:4px;color:var(--mute);font-size:11px}
-.mleg .lp::before{outline:1px dashed #00a86b}.mleg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.mleg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
+.mleg .lp::before{outline:1px dashed #00a86b}.mwk{display:grid;gap:6px}.mwd{display:grid;grid-template-columns:54px 1fr;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--card);color:var(--ink);text-align:left;font-family:inherit;cursor:pointer;width:100%;min-height:0;font-weight:400}
+.mwd.td{outline:3px solid var(--em);outline-offset:-2px}.mwd .dd{font-weight:800;font-size:15px;line-height:1.2}.mwd .dd small{display:block;font-size:12px;color:var(--mute);font-weight:700}
+.mwd .it{display:grid;gap:4px;font-size:13px;min-width:0}.mwd .it>div{border-left:4px solid #00a86b;padding-left:6px}.mwd .it>div.pl{border-left-style:dashed}.mwd .it>div.cr{border-color:#2f6fed}.mwd .it>div.st{border-color:#e8457a}
+.mwd .it ul{margin:2px 0 0;padding-left:16px;color:var(--mute)}.mwd .em{color:var(--mute);font-size:13px}
+.mleg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.mleg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
 .mtabs button{border:2px solid #04140d;background:transparent;color:#04140d;border-radius:10px;min-height:44px;font-weight:800;font-size:15px;padding:4px}
 .mtabs button[aria-pressed=true]{background:#04140d;color:#fff}
 .mtabs button .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6335b;margin-left:4px;vertical-align:2px}
@@ -597,12 +601,18 @@ body.mode-t #mem{display:none!important}
   </div>
 
   <div id="mCal" class="mbody" hidden>
-    <div class="mcard"><h2><span>내 일정</span><span class="mseg" id="mCalV" style="--n:2;min-width:130px"><button type="button" data-v="m" aria-pressed="true">1달</button><button type="button" data-v="y" aria-pressed="false">1년</button></span></h2>
+    <div class="mcard"><h2><span>내 일정</span><span class="mseg" id="mCalV" style="--n:2;min-width:130px"><button type="button" data-v="w" aria-pressed="false">주</button><button type="button" data-v="m" aria-pressed="true">월</button></span></h2>
       <div class="in">
         <div class="mcalh"><button type="button" class="btn" id="mcPrev" aria-label="이전">◀</button><b id="mcT"></b><button type="button" class="btn" id="mcNext" aria-label="다음">▶</button><button type="button" class="btn" id="mcNow">오늘</button></div>
         <div id="mcBody"></div>
-        <div class="mleg"><span style="--c:#00a86b">운동</span><span style="--c:#fff;box-shadow:none" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span><span style="--c:#e8457a">스텍</span></div>
-        <p class="mempty" style="margin:0;font-size:13px" id="mcHint">날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.</p>
+        <div class="mleg"><span style="--c:#00a86b">운동</span><span style="--c:#fff" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span><span style="--c:#e8457a">스텍</span></div>
+        <p class="mempty" style="margin:0;font-size:13px">날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.</p>
+      </div></div>
+    <div class="mcard"><h2><span>1년 한눈에</span></h2>
+      <div class="in">
+        <div class="mcalh"><button type="button" class="btn" id="myPrev" aria-label="이전 해">◀</button><b id="myT"></b><button type="button" class="btn" id="myNext" aria-label="다음 해">▶</button></div>
+        <div id="myBody"></div>
+        <p class="mempty" style="margin:0;font-size:13px">달을 누르면 위 일정에서 그 달을 크게 볼 수 있어요.</p>
       </div></div>
   </div>
   <div id="mFb" class="mbody" hidden>
@@ -1830,43 +1840,52 @@ const mStep=n=>{const d=parse(M.ds);d.setDate(d.getDate()+n);M.ds=ymd(d);renderM
 $('mdPrev').onclick=()=>mStep(-1);$('mdNext').onclick=()=>mStep(1);$('mdToday').onclick=()=>{M.ds=ymd(new Date());renderMToday(true)};
 
 /* 일정 (1달 · 1년) */
-const MC={v:'m',a:null};
-function mcDay(ds){
-  const P=mPlans(ds).map(([,w])=>w),st=doses(ds),d=mDaily(ds);
-  return {P,st,d};
-}
+const MC={v:'m',a:null,w:null,y:null};
+function mcDay(ds){return {P:mPlans(ds).map(([,w])=>w),st:doses(ds),d:mDaily(ds)}}
+const mcOwn=(P,d)=>!P.some(w=>w.type==='train'||!w.type)&&(String(d.wlog||'').trim()||d.wdone);
 function renderMCal(){
-  if(!MC.a){const t=new Date();MC.a=new Date(t.getFullYear(),t.getMonth(),1)}
-  const today=ymd(new Date()),y=MC.a.getFullYear(),m=MC.a.getMonth();
+  const t=new Date(),today=ymd(t);
+  if(!MC.a)MC.a=new Date(t.getFullYear(),t.getMonth(),1);
+  if(!MC.w){MC.w=new Date(t);MC.w.setDate(t.getDate()-t.getDay())}
+  if(MC.y==null)MC.y=t.getFullYear();
   document.querySelectorAll('#mCalV button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===MC.v)));
   if(MC.v==='m'){
-    $('mcT').textContent=y+'년 '+(m+1)+'월';
+    const y=MC.a.getFullYear(),m=MC.a.getMonth();$('mcT').textContent=y+'년 '+(m+1)+'월';
     const first=new Date(y,m,1),start=new Date(first);start.setDate(1-first.getDay());
     let h=DOW.map(x=>`<div class="dw">${x}</div>`).join('');
     for(let i=0;i<42;i++){const dt=new Date(start);dt.setDate(start.getDate()+i);if(i===35&&dt.getMonth()!==m)break;
-      const ds=ymd(dt),{P,st,d}=mcDay(ds);
-      const own=!P.some(w=>w.type==='train'||!w.type)&&(String(d.wlog||'').trim()||d.wdone)?`<span class="l">${esc(String(d.wlog||'').trim().split('\n')[0].slice(0,30)||'운동 완료')}</span>`:'';
-      const lines=own+P.slice(0,own?1:2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>2?`<span class="l pl">+${P.length-2}</span>`:'')
+      const ds=ymd(dt),{P,st,d}=mcDay(ds),own=mcOwn(P,d);
+      const lines=(own?`<span class="l">${esc(String(d.wlog||'').trim().split('\n')[0].slice(0,30)||'운동 완료')}</span>`:'')+P.slice(0,own?1:2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>(own?1:2)?`<span class="l pl">+${P.length-(own?1:2)}</span>`:'')
         +(st.length?`<span class="l st${st.every(x=>isDone(x.key))?' ok':''}">${esc(st.length===1?st[0].m.name:'스텍 '+st.length)}</span>`:'');
       h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${lines}</button>`}
-    $('mcBody').innerHTML='<div class="mcg">'+h+'</div>';$('mcHint').textContent='날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.';
+    $('mcBody').innerHTML='<div class="mcg">'+h+'</div>';
   }else{
-    $('mcT').textContent=y+'년';let h='';
-    for(let mm=0;mm<12;mm++){const first=new Date(y,mm,1),days=new Date(y,mm+1,0).getDate();let g='',nw=0,np=0;
-      for(let k=0;k<first.getDay();k++)g+='<i></i>';
-      for(let dd=1;dd<=days;dd++){const ds=ymd(new Date(y,mm,dd)),{P,st,d}=mcDay(ds);const done=P.some(w=>w.type==='train'||!w.type)||!!(String(d.wlog||'').trim()||d.wdone),care=!done&&P.some(w=>w.type==='care'),pl=P.some(w=>w.type==='plan');if(done)nw++;else if(pl)np++;
-        g+=`<i class="${done?'w':care?'c':pl?'p':''}${st.length?' s':''}${ds===today?' td':''}">${dd}</i>`}
-      h+=`<button type="button" class="mym" data-mym="${mm}"><h3>${mm+1}월</h3><div class="g">${g}</div><small>${nw?'운동 '+nw+'일':''}${nw&&np?' · ':''}${np?'계획 '+np+'일':''}${!nw&&!np?'일정 없음':''}</small></button>`}
-    $('mcBody').innerHTML='<div class="myr">'+h+'</div>';$('mcHint').textContent='달을 누르면 그 달 일정을 크게 볼 수 있어요.';
+    const e=new Date(MC.w);e.setDate(e.getDate()+6);$('mcT').textContent=(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
+    let h='';for(let i=0;i<7;i++){const dt=new Date(MC.w);dt.setDate(MC.w.getDate()+i);const ds=ymd(dt),{P,st,d}=mcDay(ds),own=mcOwn(P,d);
+      let it='';
+      if(own)it+=`<div><b>내 운동 기록${d.wdone?' ✓':''}</b>${String(d.wlog||'').trim()?`<span style="display:block;white-space:pre-wrap;color:var(--mute)">${esc(String(d.wlog).slice(0,300))}</span>`:''}</div>`;
+      for(const w of P)it+=`<div class="${w.type==='plan'?'pl':w.type==='care'?'cr':''}"><b>${esc(w.title||(w.type==='care'?'케어':'운동'))}</b>${w.type==='plan'?' <small style="color:var(--mute)">계획'+(d.wdone?' · 완료 ✓':'')+'</small>':''}${(w.ex||[]).length?'<ul>'+(w.ex||[]).slice(0,8).map(x=>`<li>${esc(x.name)} ${esc(setsText(x.sets||[]))}</li>`).join('')+'</ul>':''}${w.type==='care'&&w.memo?`<span style="display:block;color:var(--mute)">${esc(String(w.memo).slice(0,120))}</span>`:''}</div>`;
+      if(st.length)it+=`<div class="st">${st.map(x=>esc(x.m.name)+(isDone(x.key)?' ✓':'')).join(', ')}</div>`;
+      h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="it">${it||'<span class="em">일정 없음</span>'}</span></button>`}
+    $('mcBody').innerHTML='<div class="mwk">'+h+'</div>';
   }
+  // 1년
+  const y=MC.y;$('myT').textContent=y+'년';let h='';
+  for(let mm=0;mm<12;mm++){const first=new Date(y,mm,1),days=new Date(y,mm+1,0).getDate();let g='',nw=0,np=0;
+    for(let k=0;k<first.getDay();k++)g+='<i></i>';
+    for(let dd=1;dd<=days;dd++){const ds=ymd(new Date(y,mm,dd)),{P,st,d}=mcDay(ds);const done=P.some(w=>w.type==='train'||!w.type)||!!mcOwn(P,d),care=!done&&P.some(w=>w.type==='care'),pl=P.some(w=>w.type==='plan');if(done)nw++;else if(pl)np++;
+      g+=`<i class="${done?'w':care?'c':pl?'p':''}${st.length?' s':''}${ds===today?' td':''}">${dd}</i>`}
+    h+=`<button type="button" class="mym" data-mym="${mm}"><h3>${mm+1}월</h3><div class="g">${g}</div><small>${nw?'운동 '+nw+'일':''}${nw&&np?' · ':''}${np?'계획 '+np+'일':''}${!nw&&!np?'일정 없음':''}</small></button>`}
+  $('myBody').innerHTML='<div class="myr">'+h+'</div>';
 }
 $('mCalV').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MC.v=b.dataset.v;renderMCal()});
-$('mcPrev').onclick=()=>{MC.a=MC.v==='m'?new Date(MC.a.getFullYear(),MC.a.getMonth()-1,1):new Date(MC.a.getFullYear()-1,MC.a.getMonth(),1);renderMCal()};
-$('mcNext').onclick=()=>{MC.a=MC.v==='m'?new Date(MC.a.getFullYear(),MC.a.getMonth()+1,1):new Date(MC.a.getFullYear()+1,MC.a.getMonth(),1);renderMCal()};
-$('mcNow').onclick=()=>{const t=new Date();MC.a=new Date(t.getFullYear(),t.getMonth(),1);renderMCal()};
-$('mcBody').addEventListener('click',e=>{
+$('mcPrev').onclick=()=>{if(MC.v==='m')MC.a=new Date(MC.a.getFullYear(),MC.a.getMonth()-1,1);else MC.w.setDate(MC.w.getDate()-7);renderMCal()};
+$('mcNext').onclick=()=>{if(MC.v==='m')MC.a=new Date(MC.a.getFullYear(),MC.a.getMonth()+1,1);else MC.w.setDate(MC.w.getDate()+7);renderMCal()};
+$('mcNow').onclick=()=>{MC.a=null;MC.w=null;renderMCal()};
+$('myPrev').onclick=()=>{MC.y--;renderMCal()};$('myNext').onclick=()=>{MC.y++;renderMCal()};
+$('mCal').addEventListener('click',e=>{
   const d=e.target.closest('[data-mcd]');if(d){M.ds=d.dataset.mcd;M.tab='today';renderMember(true);scrollTo(0,0);return}
-  const y=e.target.closest('[data-mym]');if(y){MC.a=new Date(MC.a.getFullYear(),+y.dataset.mym,1);MC.v='m';renderMCal()}
+  const y=e.target.closest('[data-mym]');if(y){MC.a=new Date(MC.y,+y.dataset.mym,1);MC.v='m';renderMCal();$('mCal').scrollIntoView({behavior:'smooth'})}
 });
 
 /* 주간 체크인 */
