@@ -313,7 +313,7 @@ body.mode-t #mem{display:none!important}
 .mseg button{border:0;border-left:1px solid var(--soft);background:var(--card);min-height:44px;font-weight:700;font-size:14px;padding:2px}
 .mseg button:first-child{border-left:0}
 .mseg button[aria-pressed=true]{background:#d6335b;color:#fff}
-.mph{display:flex;flex-wrap:wrap;gap:8px}
+.mph{display:flex;flex-wrap:wrap;gap:8px}.mph2{align-items:start}
 .mph figure{margin:0;position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:2px solid var(--line);background:var(--soft)}
 .mph img{width:100%;height:100%;object-fit:cover;display:block}
 .mph figure button{position:absolute;top:2px;right:2px;width:28px;height:28px;border-radius:50%;border:0;background:#04140dcc;color:#fff;font-weight:800;padding:0}
@@ -568,7 +568,7 @@ body.mode-t #mem{display:none!important}
       <div class="mf"><span>피로도 <small style="font-weight:400;color:var(--mute)">1 쌩쌩 · 5 매우 피곤</small></span><div class="mseg" data-mseg="fat" style="--n:5"><button type="button" data-v="1">1</button><button type="button" data-v="2">2</button><button type="button" data-v="3">3</button><button type="button" data-v="4">4</button><button type="button" data-v="5">5</button></div></div>
       <label class="mf">운동 기록<textarea rows="3" maxlength="2000" data-md="wlog" placeholder="한 운동, 무게·횟수, 느낌을 자유롭게. 운동 앱 기록을 붙여넣어도 돼요."></textarea></label>
       <label class="mf">실제로 먹은 것<textarea rows="3" maxlength="2000" data-md="eat" placeholder="계획과 다르게 먹은 것, 간식, 외식 등"></textarea></label>
-      <div class="mf"><span>식단 사진</span><div class="mph" id="mMealPh"></div><input type="file" id="mMealIn" accept="image/*" multiple hidden></div>
+      <div class="m2 mph2"><div class="mf"><span>식단 사진</span><div class="mph" id="mMealPh"></div><input type="file" id="mMealIn" accept="image/*" multiple hidden></div><div class="mf"><span>바디체크 사진</span><div class="mph" id="mBodyPh"></div><input type="file" id="mBodyIn" accept="image/*" multiple hidden></div></div>
       <label class="mf">메모 · 코치에게 할 말<textarea rows="2" maxlength="1000" data-md="memo" placeholder="통증, 컨디션, 궁금한 점"></textarea></label>
       <p class="mstat" id="mDayStat" aria-live="polite"></p>
     </div></div>
@@ -1390,7 +1390,7 @@ async function woReEval(id,btn){const w=S.wo[id];if(!w)return;btn.disabled=true;
 
 /* ---------- page 4: workout log ---------- */
 let woM=new Date(),woEd=null,woSel=null;
-const woDays=()=>{const m=new Map();for(const w of Object.values(S.wo))if(w&&w.ath===S.cur){const t=w.type==='care'?'케어':w.type==='plan'?'계획':'운동',p=m.get(w.date);m.set(w.date,p&&p!==t?p+'·'+t:t)}return m};
+const woDays=()=>{const m=new Map();for(const w of Object.values(S.wo))if(w&&w.ath===S.cur){const t=w.type==='care'?'케어':w.type==='plan'?'계획':'운동',p=m.get(w.date);m.set(w.date,p&&p!==t?p+'·'+t:t)}for(const d of Object.values(S.daily))if(d&&d.ath===S.cur&&d.date&&(String(d.wlog||'').trim()||d.wdone)){const p=m.get(d.date)||'';if(!/운동/.test(p))m.set(d.date,p?p+'·회원 운동':'회원 운동')}return m};
 const isDB=n=>/덤벨|dumbbell|\bDB\b/i.test(n||'');
 const exVol=(e,db2)=>(e.sets||[]).reduce((t,s)=>t+(+s.kg||0)*(+s.reps||0),0)*(db2&&isDB(e.name)?2:1);
 const woVol=w=>(w.ex||[]).reduce((t,e)=>t+exVol(e,w.db2!==false),0);
@@ -1555,7 +1555,7 @@ function renderWeek(force){
     row('g3','스텍','투약',days.map(ds=>`<td class="go" data-kgo="sch" data-kdate="${ds}">${doses(ds).map(x=>`<span class="kl${isDone(x.key)?'':''}">${isDone(x.key)?'✓ ':''}${esc(x.m.name)} ${esc(doseOn(x.m,ds))}</span>`).join('')}</td>`)),
     ...[['water','수분/나트륨','물 3L / 소금 8g'],['sleep','수면','6시간 30분'],['pump','펌핑 각성·해제 시기',''],['fat','피로도',''],['wake','수면 각성시간','']].map(([f,h,ph])=>row('g3',h,'',days.map(ds=>`<td>${ta(ds,f,ph)}</td>`))),
     row('g4','실제 섭취 식단','',days.map(ds=>{const ck=(D.log&&D.log.chk&&D.log.chk[ds])||null,m=ck&&ck.m?Object.entries(ck.m):[];return `<td>${ta(ds,'eat','실제로 먹은 것')}${m.length||ck&&ck.note?`<span class="km">${m.map(([k,v])=>esc(k)+' '+(MEAL_SC[v]||'')).join('\n')}${ck.note?'\n'+esc(ck.note):''}</span>`:''}</td>`})),
-    row('g1','회원 기록','회원이 직접 입력',days.map(ds=>{const d=dy(ds),L=[];if(d.wdone)L.push('<span class="kl"><i class="kt">운동 완료</i></span>');if(d.wlog)L.push(`<span class="kl km">${esc(String(d.wlog).slice(0,300))}</span>`);const mc=d.meals?Object.keys(d.meals).length:0;if(mc||(d.by==='member'&&menu.length))L.push(`<span class="kl">식단 체크 ${mc}/${menu.length||'?'}</span>`);if(d.memo)L.push(`<span class="kl"><i class="kt">메모</i><span class="km">${esc(String(d.memo).slice(0,200))}</span></span>`);const ps=(d.photos||[]).filter(okId);if(ps.length)L.push(`<span class="kph">${ps.slice(0,6).map(id=>`<a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="식단 사진" loading="lazy"></a>`).join('')}</span>`);return `<td>${L.join('')}</td>`}))
+    row('g1','회원 기록','회원이 직접 입력',days.map(ds=>{const d=dy(ds),L=[];if(d.wdone)L.push('<span class="kl"><i class="kt">운동 완료</i></span>');if(d.wlog)L.push(`<span class="kl km">${esc(String(d.wlog).slice(0,300))}</span>`);const mc=d.meals?Object.keys(d.meals).length:0;if(mc||(d.by==='member'&&menu.length))L.push(`<span class="kl">식단 체크 ${mc}/${menu.length||'?'}</span>`);if(d.memo)L.push(`<span class="kl"><i class="kt">메모</i><span class="km">${esc(String(d.memo).slice(0,200))}</span></span>`);for(const [k,lb] of [['photos','식단 사진'],['bphotos','바디체크']]){const ps=(d[k]||[]).filter(okId);if(ps.length)L.push(`${k==='bphotos'?'<span class="kl"><i class="kt">바디체크</i></span>':''}<span class="kph">${ps.slice(0,6).map(id=>`<a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="${lb}" loading="lazy"></a>`).join('')}</span>`)}return `<td>${L.join('')}</td>`}))
   ];
   $('kTab').innerHTML=`<colgroup><col class="h">${'<col>'.repeat(7)}</colgroup>`+head+'<tbody>'+body.join('')+'</tbody>';
   $('kTab').querySelectorAll('textarea').forEach(kSize);
@@ -1563,7 +1563,7 @@ function renderWeek(force){
 }
 $('kTab').addEventListener('input',e=>{const t=e.target;if(t.tagName==='TEXTAREA')kSize(t);const ds=t.dataset.kd,f=t.dataset.kf;if(!ds||!f||!S.cur)return;const id=S.cur+'_'+ds;
   const o={...(S.daily[id]||{ath:S.cur,date:ds,created:Date.now()}),[f]:t.value,updated:Date.now()};S.daily[id]=o;clearTimeout(kT[id]);
-  kT[id]=setTimeout(()=>{const cur=S.daily[id];if(!cur)return;const has=KF.some(([k])=>String(cur[k]||'').trim())||cur.by==='member'||(cur.photos||[]).length||cur.wlog||cur.memo||cur.wdone;has?dailyPut(id,cur):dailyDel(id);if(f==='w')renderWeek(true)},700)});
+  kT[id]=setTimeout(()=>{const cur=S.daily[id];if(!cur)return;const has=KF.some(([k])=>String(cur[k]||'').trim())||cur.by==='member'||(cur.photos||[]).length||(cur.bphotos||[]).length||cur.wlog||cur.memo||cur.wdone;has?dailyPut(id,cur):dailyDel(id);if(f==='w')renderWeek(true)},700)});
 $('kTab').addEventListener('change',e=>{const t=e.target;if(t.dataset.kwl==null||!S.cur)return;const sun=new Date(kMon);sun.setDate(kMon.getDate()-1);const ds=ymd(sun),id=S.cur+'_'+ds,label=t.value.trim();
   if(!label){delete S.weeks[id];if(mode==='db'){db.doc('weeks/'+id).delete().catch(()=>{})}else saveLocal()}else{const obj={ath:S.cur,week:ds,label};S.weeks[id]=obj;put('weeks',id,obj)}renderWeek(true)});
 $('kTab').addEventListener('focusout',()=>setTimeout(()=>{if(kDirty&&!$('kTab').contains(document.activeElement))renderWeek(true)},50));
@@ -1793,8 +1793,8 @@ function renderMToday(full){
   drawMealPh(d);
 }
 function drawMealPh(d){
-  const ps=(d.photos||[]).filter(okId);
-  $('mMealPh').innerHTML=ps.map(id=>`<figure><a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="식단 사진" loading="lazy"></a><button type="button" data-rmp="${esc(id)}" aria-label="사진 빼기">×</button></figure>`).join('')+(ps.length<8?'<label class="addp" for="mMealIn">+ 사진<br>추가</label>':'');
+  for(const [el,k,inp,alt] of [['mMealPh','photos','mMealIn','식단 사진'],['mBodyPh','bphotos','mBodyIn','바디체크 사진']]){const ps=(d[k]||[]).filter(okId);
+  $(el).innerHTML=ps.map(id=>`<figure><a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="${alt}" loading="lazy"></a><button type="button" data-rmp="${esc(id)}" data-pk="${k}" aria-label="사진 빼기">×</button></figure>`).join('')+(ps.length<8?`<label class="addp" for="${inp}">+ 사진<br>추가</label>`:'')}
 }
 function mEdit(patch,quick){
   if(!M.ath)return;const id=M.ath+'_'+M.ds;M.pend[id]={...(M.pend[id]||{}),...patch};$('mDayStat').textContent='저장 중…';$('mDayStat').className='mstat';
@@ -1818,13 +1818,14 @@ $('mToday').addEventListener('change',e=>{
 });
 $('mToday').addEventListener('click',e=>{
   const b=e.target.closest('[data-mseg] button');if(b){const g=b.closest('[data-mseg]').dataset.mseg,cur=String(mDaily(M.ds)[g]||'');mEdit({[g]:cur===b.dataset.v?'':b.dataset.v},true);renderMToday();return}
-  const r=e.target.closest('[data-rmp]');if(r){const d=mDaily(M.ds);mEdit({photos:(d.photos||[]).filter(x=>x!==r.dataset.rmp)},true);renderMToday()}
+  const r=e.target.closest('[data-rmp]');if(r){const d=mDaily(M.ds),k=r.dataset.pk==='bphotos'?'bphotos':'photos';mEdit({[k]:(d[k]||[]).filter(x=>x!==r.dataset.rmp)},true);renderMToday()}
 });
-$('mMealIn').addEventListener('change',async e=>{
+const mPhUp=k=>async e=>{
   const fs=[...e.target.files].slice(0,8);e.target.value='';if(!fs.length)return;$('mDayStat').textContent='사진 올리는 중…';
   const ids=[];for(const f of fs){try{ids.push(await upPhoto(f))}catch(err){$('mDayStat').textContent=photoErr(err);break}}
-  if(ids.length){const d=mDaily(M.ds);mEdit({photos:[...(d.photos||[]),...ids].slice(0,12)},true);renderMToday()}
-});
+  if(ids.length){const d=mDaily(M.ds);mEdit({[k]:[...(d[k]||[]),...ids].slice(0,12)},true);renderMToday()}
+};
+$('mMealIn').addEventListener('change',mPhUp('photos'));$('mBodyIn').addEventListener('change',mPhUp('bphotos'));
 const mStep=n=>{const d=parse(M.ds);d.setDate(d.getDate()+n);M.ds=ymd(d);renderMToday(true)};
 $('mdPrev').onclick=()=>mStep(-1);$('mdNext').onclick=()=>mStep(1);$('mdToday').onclick=()=>{M.ds=ymd(new Date());renderMToday(true)};
 
@@ -1844,7 +1845,8 @@ function renderMCal(){
     let h=DOW.map(x=>`<div class="dw">${x}</div>`).join('');
     for(let i=0;i<42;i++){const dt=new Date(start);dt.setDate(start.getDate()+i);if(i===35&&dt.getMonth()!==m)break;
       const ds=ymd(dt),{P,st,d}=mcDay(ds);
-      const lines=P.slice(0,2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>2?`<span class="l pl">+${P.length-2}</span>`:'')
+      const own=!P.some(w=>w.type==='train'||!w.type)&&(String(d.wlog||'').trim()||d.wdone)?`<span class="l">${esc(String(d.wlog||'').trim().split('\n')[0].slice(0,30)||'운동 완료')}</span>`:'';
+      const lines=own+P.slice(0,own?1:2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>2?`<span class="l pl">+${P.length-2}</span>`:'')
         +(st.length?`<span class="l st${st.every(x=>isDone(x.key))?' ok':''}">${esc(st.length===1?st[0].m.name:'스텍 '+st.length)}</span>`:'');
       h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${lines}</button>`}
     $('mcBody').innerHTML='<div class="mcg">'+h+'</div>';$('mcHint').textContent='날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.';
@@ -1852,7 +1854,7 @@ function renderMCal(){
     $('mcT').textContent=y+'년';let h='';
     for(let mm=0;mm<12;mm++){const first=new Date(y,mm,1),days=new Date(y,mm+1,0).getDate();let g='',nw=0,np=0;
       for(let k=0;k<first.getDay();k++)g+='<i></i>';
-      for(let dd=1;dd<=days;dd++){const ds=ymd(new Date(y,mm,dd)),{P,st}=mcDay(ds);const done=P.some(w=>w.type==='train'||!w.type),care=!done&&P.some(w=>w.type==='care'),pl=P.some(w=>w.type==='plan');if(done)nw++;else if(pl)np++;
+      for(let dd=1;dd<=days;dd++){const ds=ymd(new Date(y,mm,dd)),{P,st,d}=mcDay(ds);const done=P.some(w=>w.type==='train'||!w.type)||!!(String(d.wlog||'').trim()||d.wdone),care=!done&&P.some(w=>w.type==='care'),pl=P.some(w=>w.type==='plan');if(done)nw++;else if(pl)np++;
         g+=`<i class="${done?'w':care?'c':pl?'p':''}${st.length?' s':''}${ds===today?' td':''}">${dd}</i>`}
       h+=`<button type="button" class="mym" data-mym="${mm}"><h3>${mm+1}월</h3><div class="g">${g}</div><small>${nw?'운동 '+nw+'일':''}${nw&&np?' · ':''}${np?'계획 '+np+'일':''}${!nw&&!np?'일정 없음':''}</small></button>`}
     $('mcBody').innerHTML='<div class="myr">'+h+'</div>';$('mcHint').textContent='달을 누르면 그 달 일정을 크게 볼 수 있어요.';
@@ -1936,12 +1938,13 @@ function renderChk(force){
     const p=(c&&c.photos)||{},pid=c?ciId(a.id,iW):'';
     const prev=S.chk[ciId(a.id,(()=>{const d=parse(iW);d.setDate(d.getDate()-7);return ymd(d)})())]||{};
     const dw=c&&c.weight&&prev.weight?Math.round((c.weight-prev.weight)*10)/10:null;
-    const mp=days.flatMap(ds=>((S.daily[a.id+'_'+ds]||{}).photos||[]).filter(okId)).slice(0,8);
+    const mp=days.flatMap(ds=>((S.daily[a.id+'_'+ds]||{}).photos||[]).filter(okId)).slice(0,8),bp=days.flatMap(ds=>((S.daily[a.id+'_'+ds]||{}).bphotos||[]).filter(okId)).slice(0,8);
     return `<article class="cic${st===2?' miss':''}"><h4>${esc(a.name)} <span class="mbadge ${st===2?'no':st===1?'dr':'ok'}">${st===2?(c&&c.draft?'작성 중 · 미제출':'미제출'):st===1?'피드백 대기':'피드백 완료'}</span><small>${c&&c.submitted?'제출 '+esc(tm(c.submitted)):''} · 이번 주 매일 기록 ${logged}/7일 · 코드 ${esc(a.code||'없음')}</small></h4>
     ${c?`<div class="cikv"><div><small>체중</small><b>${seg(c.weight)}${c.weight?'kg':''}</b>${dw!=null?` <span class="dlt ${dw>0?'up':dw<0?'down':''}">${dw>0?'▲':dw<0?'▼':''}${Math.abs(dw)}</span>`:''}</div><div><small>컨디션</small><b>${seg(c.cond)}</b>${c.cond?'/5':''}</div><div><small>식욕</small><b>${seg(c.appetite)}</b></div><div><small>수면</small><b>${seg(c.sleep)}</b>${c.sleep?'시간':''}</div><div><small>식단 지킴</small><b>${c.diet!=null&&c.diet!==''?esc(c.diet)+'%':'–'}</b></div><div><small>운동 횟수</small><b>${seg(c.sessions)}</b>${c.sessions!=null&&c.sessions!==''?'회':''}</div></div>
     ${c.pain?`<p class="citx"><b>통증·불편</b>${esc(c.pain)}</p>`:''}${c.how?`<p class="citx"><b>이번 주 소감</b>${esc(c.how)}</p>`:''}${c.q?`<p class="citx"><b>질문</b>${esc(c.q)}</p>`:''}
     ${BODY.some(([k])=>okId(p[k]))?`<div class="ciph">${BODY.map(([k,l])=>okId(p[k])?`<a data-pha="${esc(p[k])}" href="${blobUrl(p[k])}" target="_blank" rel="noopener"><img data-ph="${esc(p[k])}" src="${blobUrl(p[k])}" alt="${l}" loading="lazy">${l}</a>`:'').join('')}</div>`:''}`:'<p class="note">이번 주 체크인을 아직 내지 않았어요.</p>'}
     ${mp.length?`<div class="ciph sm" aria-label="이번 주 식단 사진">${mp.map(id=>`<a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="식단 사진" loading="lazy"></a>`).join('')}</div>`:''}
+    ${bp.length?`<p class="note" style="margin:6px 0 2px">이번 주 바디체크 사진</p><div class="ciph sm" aria-label="이번 주 바디체크 사진">${bp.map(id=>`<a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="바디체크 사진" loading="lazy"></a>`).join('')}</div>`:''}
     <label class="fl"><span>코치 피드백 ${c&&c.fbAt?'· '+esc(tm(c.fbAt))+(c.seen>=c.fbAt?' · 회원 읽음':''):''}</span><textarea rows="3" maxlength="3000" data-fbid="${esc(a.id)}" placeholder="${c?'회원에게 보일 피드백을 적으세요 (자동 저장)':'미제출이어도 피드백을 남길 수 있어요'}">${esc(c&&c.fb||'')}</textarea></label>
     <div class="acts2" style="justify-content:flex-start"><button class="btn sm" data-igo="week" data-ath="${esc(a.id)}">한눈에 보기</button><button class="btn sm" data-igo="coach" data-ath="${esc(a.id)}">코칭 리포트</button></div></article>`}).join(''):'<p class="empty">선수를 먼저 추가하세요.</p>';
 }
