@@ -369,7 +369,7 @@ body.mode-t #mem{display:none!important}
       <h3>AI칸 · 훈련·일정 말로 입력</h3>
       <div id="aiLog" class="ailog" aria-live="polite"><p class="note">예: “다음 주부터 4주간 월 가슴·삼두, 수 등·이두, 금 하체 — 메인 2개 서브 3개”, “오늘 스쿼트 100kg 5회 5세트, 레그프레스 200kg 12회 3세트 했어”, “이번 주를 1주차로 하고 번호 매겨줘”</p></div>
       <form id="aiForm" class="aiform">
-        <textarea id="aiIn" rows="2" maxlength="1000" placeholder="훈련 계획·오늘 한 운동·일정 변경을 말로 적어 주세요 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
+        <textarea id="aiIn" rows="2" maxlength="30000" placeholder="훈련 계획·오늘 한 운동·일정 변경을 말로 적거나, v2에서 'BMS 앱용 복사'한 내용을 붙여넣으세요"></textarea>
         <button type="submit" class="btn pri" id="aiSend">보내기</button>
         <button type="button" class="btn" id="aiStop" hidden>중지</button>
       </form>
@@ -1152,7 +1152,13 @@ $('aiStop').onclick=()=>aiCtl&&aiCtl.abort();
 $('aiForm').addEventListener('submit',async e=>{
   e.preventDefault();const q=$('aiIn').value.trim();if(!q||!aiFn)return;
   if(!S.cur){aiMsg('bot','먼저 선수를 추가하거나 선택해 주세요.');return}
-  $('aiIn').value='';aiMsg('me',q);const bot=aiMsg('bot','생각 중…');
+  $('aiIn').value='';
+  const bm=q.match(/BMS1:\s*(\[[\s\S]*\])/);
+  if(bm){aiMsg('me','(v2에서 복사한 내용 붙여넣기)');const bot=aiMsg('bot','');let arr=[];try{arr=JSON.parse(bm[1])}catch(e){}
+    const acts=(Array.isArray(arr)?arr:[]).filter(validAction);
+    if(!acts.length){bot.textContent='붙여넣은 내용을 읽지 못했어요. v2에서 "BMS 앱용 복사"를 다시 눌러 주세요.';return}
+    bot.textContent='v2에서 가져온 내용이에요. 확인하고 적용을 눌러 주세요. (AI 사용 안 함, 비용 없음)';showPlan(bot,acts);return}
+  aiMsg('me',q);const bot=aiMsg('bot','생각 중…');
   $('aiSend').disabled=true;$('aiStop').hidden=false;aiCtl=new AbortController();
   const hist=aiTurns.slice(-6);
   const input=[{role:'user',content:AI_RULES},...hist,{role:'user',content:'context: '+JSON.stringify(aiContext())+'\n\n요청: '+q}];
@@ -1161,16 +1167,7 @@ $('aiForm').addEventListener('submit',async e=>{
     const acts=(Array.isArray(r&&r.actions)?r.actions:[]).filter(validAction);
     bot.textContent=String((r&&r.reply)||'');
     aiTurns.push({role:'user',content:q},{role:'assistant',content:JSON.stringify(r)});
-    if(acts.length){
-      const ul=document.createElement('ul');ul.className='plan';
-      acts.forEach(a=>{const li=document.createElement('li');li.textContent=describe(a);if(a.type==='delete')li.className='del';ul.append(li)});
-      const row=document.createElement('div');row.className='acts2';row.style.cssText='justify-content:flex-start;margin-top:8px';
-      const ok=document.createElement('button');ok.className='btn sm pri';ok.textContent='적용 ('+acts.length+'건)';
-      const no=document.createElement('button');no.className='btn sm';no.textContent='취소';
-      ok.onclick=async()=>{ok.disabled=no.disabled=true;const n=await applyActions(acts);ok.textContent=n+'건 적용됨';no.remove();toast('AI 제안 '+n+'건을 적용했습니다.')};
-      no.onclick=()=>{row.remove();ul.style.opacity=.5};
-      row.append(ok,no);bot.append(ul,row);
-    }
+    if(acts.length)showPlan(bot,acts);
   }catch(err){
     const c=err&&err.code;
     if(c==='cancelled')bot.textContent='중지했습니다.';
@@ -1181,6 +1178,17 @@ $('aiForm').addEventListener('submit',async e=>{
     else bot.textContent='AI 응답에 실패했습니다. 다시 시도해 주세요.';
   }finally{$('aiSend').disabled=false;$('aiStop').hidden=true;$('aiLog').scrollTop=1e9}
 });
+function showPlan(bot,acts){{
+      const ul=document.createElement('ul');ul.className='plan';
+      acts.forEach(a=>{const li=document.createElement('li');li.textContent=describe(a);if(a.type==='delete')li.className='del';ul.append(li)});
+      const row=document.createElement('div');row.className='acts2';row.style.cssText='justify-content:flex-start;margin-top:8px';
+      const ok=document.createElement('button');ok.className='btn sm pri';ok.textContent='적용 ('+acts.length+'건)';
+      const no=document.createElement('button');no.className='btn sm';no.textContent='취소';
+      ok.onclick=async()=>{ok.disabled=no.disabled=true;const n=await applyActions(acts);ok.textContent=n+'건 적용됨';no.remove();toast('AI 제안 '+n+'건을 적용했습니다.')};
+      no.onclick=()=>{row.remove();ul.style.opacity=.5};
+      row.append(ok,no);bot.append(ul,row);
+}}
+
 
 /* ---------- KakaoTalk message ---------- */
 let ktCtl=null;
