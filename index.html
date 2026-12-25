@@ -605,6 +605,13 @@ body.mode-t #mem{display:none!important}
       <p class="mstat" id="ciStat" aria-live="polite"></p>
       <div id="ciFb"></div>
     </div></div>
+    <div class="mcard"><h2><span>내 체크인 기록</span></h2><div class="in">
+      <p class="mempty" style="margin:0;font-size:13px">지금까지 낸 체크인이 모두 남아 있어요. ▲▼는 지난주보다 변한 만큼이에요. 표는 옆으로 밀어서 볼 수 있어요.</p>
+      <div class="htw" style="max-height:none"><table class="htb" id="mhTbl"></table></div>
+      <p class="mgrp" style="margin:4px 0 0">사진 비교</p>
+      <div class="m2"><label class="mf">왼쪽 주<select id="mhA"></select></label><label class="mf">오른쪽 주<select id="mhB"></select></label></div>
+      <div id="mhPh" class="hph"></div>
+    </div></div>
   </div>
 
   <div id="mCal" class="mbody" hidden>
@@ -1996,7 +2003,7 @@ const BODY=[['front','정면'],['side','측면'],['back','후면']];
 let ciSlot=null;
 function ciCur(){const w=sunday(new Date()),id=ciId(M.ath,w);return {w,id,c:{...(S.chk[id]||{}),...(M.ciPend[id]||{})}}}
 function renderMWeek(full){
-  const {w,c}=ciCur();
+  const {w,c}=ciCur();try{renderHist(!!full,HM,M.ath)}catch(e){}
   $('ciT').textContent='이번 주 체크인 · '+wkRange(w);
   $('ciBadge').textContent=c.submitted?'제출 완료':c.draft?'작성 중':'미제출';$('ciBadge').className='mbadge '+(c.submitted?'ok':c.draft?'dr':'no');
   const ws=[...Array(7)].map((_,i)=>{const d=parse(w);d.setDate(d.getDate()+i);return parseFloat((S.daily[M.ath+'_'+ymd(d)]||{}).w)}).filter(x=>x>0);
@@ -2079,23 +2086,26 @@ $('iList').addEventListener('click',e=>{const b=e.target.closest('[data-igo]');i
 /* 체크인 기록 모아보기 · 사진 비교 */
 let hAth=null;
 function openHist(ath){hAth=ath;const a=S.athletes.find(x=>x.id===ath);$('hT').textContent=(a?a.name:'')+' · 주간 체크인 기록';renderHist(true);$('hDlg').showModal()}
-function renderHist(resetSel){
-  const pre=hAth+'_',list=Object.entries(S.chk).filter(([k,c])=>k.startsWith(pre)&&c&&(c.submitted||c.fb||c.draft)).map(([k,c])=>({w:k.slice(pre.length),c})).sort((x,y)=>x.w<y.w?-1:1);
+const HT={t:'hTbl',a:'hA',b:'hB',p:'hPh'},HM={t:'mhTbl',a:'mhA',b:'mhB',p:'mhPh',mem:1};
+function renderHist(resetSel,H=HT,ath=hAth){
+  const pre=ath+'_',list=Object.entries(S.chk).filter(([k,c])=>k.startsWith(pre)&&c&&(H.mem?c.submitted:(c.submitted||c.fb||c.draft))).map(([k,c])=>({w:k.slice(pre.length),c})).sort((x,y)=>x.w<y.w?-1:1);
   const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
   const arrow=(cur,prev,good)=>{const a=num(cur),b=num(prev);if(a==null||b==null||a===b)return '';const d=Math.round((a-b)*10)/10;return ` <span class="${good===0?'':((d>0)===(good>0)?'down':'up')}">${d>0?'▲':'▼'}${Math.abs(d)}</span>`};
   const f=v=>v==null||v===''?'–':esc(v);
-  let h='<thead><tr><th>주</th><th>상태</th><th>체중</th><th>컨디션</th><th>수면</th><th>식욕</th><th>식단</th><th>운동</th><th>통증·불편</th><th>소감</th><th>질문</th><th>코치 피드백</th></tr></thead><tbody>';
+  let h=H.mem?'<thead><tr><th>주</th><th>체중</th><th>컨디션</th><th>수면</th><th>식욕</th><th>식단</th><th>운동</th><th>코치 피드백</th></tr></thead><tbody>':'<thead><tr><th>주</th><th>상태</th><th>체중</th><th>컨디션</th><th>수면</th><th>식욕</th><th>식단</th><th>운동</th><th>통증·불편</th><th>소감</th><th>질문</th><th>코치 피드백</th></tr></thead><tbody>';
   const rows=list.map((r,i)=>{const c=r.c,p=i?list[i-1].c:{};
+    if(H.mem)return `<tr><td class="n">${esc(wkRange(r.w))}</td><td class="n">${f(c.weight)}${c.weight?'kg':''}${arrow(c.weight,p.weight,0)}</td><td class="n">${f(c.cond)}${c.cond?'/5':''}${arrow(c.cond,p.cond,1)}</td><td class="n">${f(c.sleep)}</td><td class="n">${f(c.appetite)}</td><td class="n">${f(c.diet)}${c.diet?'%':''}${arrow(c.diet,p.diet,1)}</td><td class="n">${f(c.sessions)}${c.sessions?'회':''}${arrow(c.sessions,p.sessions,1)}</td><td class="tx">${f(c.fb)}</td></tr>`;
     return `<tr class="${c.submitted?'':'ms'}"><td class="n">${esc(wkRange(r.w))}</td><td class="n">${c.submitted?'제출':c.draft?'작성 중':'미제출'}</td><td class="n">${f(c.weight)}${c.weight?'kg':''}${arrow(c.weight,p.weight,0)}</td><td class="n">${f(c.cond)}${c.cond?'/5':''}${arrow(c.cond,p.cond,1)}</td><td class="n">${f(c.sleep)}</td><td class="n">${f(c.appetite)}</td><td class="n">${f(c.diet)}${c.diet?'%':''}${arrow(c.diet,p.diet,1)}</td><td class="n">${f(c.sessions)}${c.sessions?'회':''}${arrow(c.sessions,p.sessions,1)}</td><td class="tx">${f(c.pain)}</td><td class="tx">${f(c.how)}</td><td class="tx">${f(c.q)}</td><td class="tx">${f(c.fb)}</td></tr>`}).reverse();
-  $('hTbl').innerHTML=h+(rows.join('')||'<tr><td colspan="12">아직 낸 체크인이 없어요.</td></tr>')+'</tbody>';
+  $(H.t).innerHTML=h+(rows.join('')||`<tr><td colspan="${H.mem?8:12}">아직 낸 체크인이 없어요.</td></tr>`)+'</tbody>';
   const ph=list.filter(r=>BODY.some(([k])=>okId((r.c.photos||{})[k])));
   const opt=ph.map(r=>`<option value="${esc(r.w)}">${esc(wkRange(r.w))}</option>`).join('')||'<option value="">사진 없음</option>';
-  if(resetSel){$('hA').innerHTML=opt;$('hB').innerHTML=opt;if(ph.length){$('hA').value=ph[0].w;$('hB').value=ph[ph.length-1].w}}
-  const get=w=>(S.chk[pre+w]||{}).photos||{};const A=get($('hA').value),B=get($('hB').value);
+  if(resetSel||!$(H.a).options.length){$(H.a).innerHTML=opt;$(H.b).innerHTML=opt;if(ph.length){$(H.a).value=ph[0].w;$(H.b).value=ph[ph.length-1].w}}
+  const get=w=>(S.chk[pre+w]||{}).photos||{};const A=get($(H.a).value),B=get($(H.b).value);
   const cell=(P,k,l)=>okId(P[k])?`<a data-pha="${esc(P[k])}" href="${blobUrl(P[k])}" target="_blank" rel="noopener"><img data-ph="${esc(P[k])}" src="${blobUrl(P[k])}" alt="${l}"></a>`:'<span class="c">사진 없음</span>';
-  $('hPh').innerHTML=ph.length?'<span></span><span class="hd">'+esc($('hA').value?wkRange($('hA').value):'')+'</span><span class="hd">'+esc($('hB').value?wkRange($('hB').value):'')+'</span>'+BODY.map(([k,l])=>`<b>${l}</b>${cell(A,k,l)}${cell(B,k,l)}`).join(''):'<p class="note" style="grid-column:1/-1">체크인에 올린 정면·측면·후면 사진이 아직 없어요.</p>';
+  $(H.p).innerHTML=ph.length?'<span></span><span class="hd">'+esc($(H.a).value?wkRange($(H.a).value):'')+'</span><span class="hd">'+esc($(H.b).value?wkRange($(H.b).value):'')+'</span>'+BODY.map(([k,l])=>`<b>${l}</b>${cell(A,k,l)}${cell(B,k,l)}`).join(''):'<p class="note" style="grid-column:1/-1">체크인에 올린 정면·측면·후면 사진이 아직 없어요.</p>';
 }
-$('hA').addEventListener('change',()=>renderHist(false));$('hB').addEventListener('change',()=>renderHist(false));$('hX').onclick=()=>$('hDlg').close();
+$('hA').addEventListener('change',()=>renderHist(false));$('hB').addEventListener('change',()=>renderHist(false));
+$('mhA').addEventListener('change',()=>renderHist(false,HM,M.ath));$('mhB').addEventListener('change',()=>renderHist(false,HM,M.ath));$('hX').onclick=()=>$('hDlg').close();
 $('iPrev').onclick=()=>{const d=parse(iW);d.setDate(d.getDate()-7);iW=ymd(d);renderChk(true)};
 $('iNext').onclick=()=>{const d=parse(iW);d.setDate(d.getDate()+7);iW=ymd(d);renderChk(true)};
 $('iThis').onclick=()=>{iW=sunday(new Date());renderChk(true)};
