@@ -434,6 +434,7 @@ body.mode-t #mem{display:none!important}
           <button class="btn sm" id="expBtn">백업 파일 저장</button>
           <button class="btn sm" id="impBtn">백업 불러오기</button>
           <button class="btn sm pri" id="exBtn">Claude 분석용 코칭 기록 저장</button>
+          <button class="btn sm" id="seedBtn" hidden>샘플 회원에 예시 체크인 넣기</button>
           <button class="btn sm rm" id="clrBtn">월별 일괄 삭제</button>
           <button class="btn sm" id="tInst" hidden>이 기기에 앱 설치</button>
           <button class="btn sm" id="tOut">로그아웃</button>
@@ -2106,6 +2107,37 @@ function renderHist(resetSel,H=HT,ath=hAth){
 }
 $('hA').addEventListener('change',()=>renderHist(false));$('hB').addEventListener('change',()=>renderHist(false));
 $('mhA').addEventListener('change',()=>renderHist(false,HM,M.ath));$('mhB').addEventListener('change',()=>renderHist(false,HM,M.ath));$('hX').onclick=()=>$('hDlg').close();
+
+/* 샘플 회원 예시 체크인 (시험용 데이터) */
+function seedPic(view,i,label){
+  const c=document.createElement('canvas');c.width=600;c.height=800;const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,800);gr.addColorStop(0,'#e9f4ee');gr.addColorStop(1,'#cfe6d9');g.fillStyle=gr;g.fillRect(0,0,600,800);
+  g.fillStyle='#2b3a33';const w=1-i*0.05;
+  g.beginPath();g.arc(300,140,55,0,7);g.fill();
+  const tw=view==='side'?110*w:200*w;g.beginPath();g.ellipse(300,330,tw*0.9,150,0,0,7);g.fill();
+  g.beginPath();g.ellipse(300,470,(view==='side'?95:160)*w,90,0,0,7);g.fill();
+  if(view!=='side'){g.fillRect(300-tw-40,230,38,230);g.fillRect(300+tw+2,230,38,230)}
+  g.fillRect(300-(view==='side'?40:85),520,70,230);if(view!=='side')g.fillRect(300+15,520,70,230);
+  g.fillStyle='#0b0b0b';g.font='bold 40px sans-serif';g.fillText('예시 사진 · '+label,30,60);g.font='32px sans-serif';g.fillText({front:'정면',side:'측면',back:'후면'}[view],30,780);
+  return new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+}
+$('seedBtn').onclick=async()=>{
+  const ath='sample1';if(!S.athletes.some(a=>a.id===ath))return toast('샘플 회원이 없어요.');
+  const btn=$('seedBtn');btn.disabled=true;btn.textContent='넣는 중…';const prevCur=S.cur;S.cur=ath;
+  try{const a=await getAssets();const now=sunday(new Date());
+    const data=[{weight:82.4,cond:3,sleep:'6시간',appetite:'높음',diet:70,sessions:3,pain:'오른쪽 어깨 뻐근함',how:'첫 주라 식단이 힘들었어요',q:'간식은 뭐가 좋을까요?',fb:'첫 주 잘 버텼어요! 간식은 그릭요거트나 삶은 달걀로 바꿔 보세요. 어깨는 프레스 전 밴드 워밍업 2세트 추가합니다.'},
+      {weight:81.6,cond:4,sleep:'6.5시간',appetite:'보통',diet:90,sessions:4,pain:'',how:'배고픔이 줄었어요',q:'',fb:'체중 0.8kg 감소, 아주 좋아요. 식단 90% 유지해 봅시다.'},
+      {weight:81.1,cond:3,sleep:'5.5시간',appetite:'보통',diet:90,sessions:3,pain:'허리 약간 피곤',how:'야근 때문에 잠이 부족했어요',q:'잠 못 자면 운동 쉬어야 하나요?',fb:'수면 6시간 미만인 날은 강도를 RPE 7로 낮추고 볼륨만 채워요. 데드리프트는 이번 주 쉬고 힙힌지 보조로 대체.'},
+      {weight:80.3,cond:5,sleep:'7시간',appetite:'보통',diet:100,sessions:4,pain:'',how:'몸이 가벼워졌어요!',q:'',fb:''}];
+    for(let i=0;i<4;i++){const d=parse(now);d.setDate(d.getDate()-7*(4-i));const w=ymd(d),id=ath+'_'+w,photos={};
+      if(a){for(const v of ['front','side','back']){try{const b=await seedPic(v,i,wkRange(w));const r=await a.upload(b);photos[v]=r.id}catch(e){}}}
+      const t=+parse(w)+6*864e5;const obj={ath,week:w,...data[i],photos,submitted:t,created:t,updated:Date.now(),sample:true};if(data[i].fb){obj.fbAt=t+3600e3}
+      S.chk[id]=obj;await docSave('checkins',id,obj)}
+    toast('샘플 회원에 지난 4주 예시 체크인을 넣었어요. 6 회원 체크인 또는 회원 화면 미리보기에서 확인하세요.');renderChk&&renderChk(true);
+  }catch(e){toast('넣지 못했어요: '+(e&&e.message||e&&e.code||'오류'))}
+  finally{S.cur=prevCur;btn.disabled=false;btn.textContent='샘플 회원에 예시 체크인 넣기'}
+};
+setInterval(()=>{const b=$('seedBtn');if(b)b.hidden=!(MODE==='t'&&S.athletes.some(a=>a.id==='sample1'))},1500);
 $('iPrev').onclick=()=>{const d=parse(iW);d.setDate(d.getDate()-7);iW=ymd(d);renderChk(true)};
 $('iNext').onclick=()=>{const d=parse(iW);d.setDate(d.getDate()+7);iW=ymd(d);renderChk(true)};
 $('iThis').onclick=()=>{iW=sunday(new Date());renderChk(true)};
