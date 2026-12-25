@@ -357,6 +357,12 @@ body.mode-t #mem{display:none!important}
 .citx{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:8px 10px;font-size:14px;margin:0}
 .citx b{display:block;font-size:12px;color:var(--mute)}
 .ciph{display:flex;gap:8px;flex-wrap:wrap}
+.hdlg{width:min(1100px,96vw);max-height:92vh}.htw{overflow:auto;max-height:46vh;border:2px solid var(--line);border-radius:10px}
+.htb{border-collapse:collapse;width:100%;font-size:13px}.htb th,.htb td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.htb th{position:sticky;top:0;background:var(--soft);white-space:nowrap}.htb td.n{white-space:nowrap}.htb td.tx{min-width:160px;max-width:280px;white-space:pre-wrap}
+.htb .up{color:#d6335b}.htb .down{color:#00875a}.htb tr.ms td{color:var(--mute)}
+.hph{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center}.hph b{font-size:13px}.hph .c{display:grid;place-items:center;min-height:60px;border:1px dashed var(--line);border-radius:8px;font-size:12px;color:var(--mute)}
+.hph img{width:100%;max-height:420px;object-fit:contain;border-radius:8px;border:2px solid var(--line);background:#000}.hph .hd{font-weight:800;text-align:center}
 .ciph a{display:grid;gap:2px;text-align:center;font-size:12px;font-weight:700;color:inherit;text-decoration:none}
 .ciph img{width:96px;height:128px;object-fit:cover;border-radius:8px;border:2px solid var(--line)}
 .ciph.sm img{width:64px;height:64px}
@@ -723,6 +729,16 @@ body.mode-t #mem{display:none!important}
       <button type="button" class="btn" id="exCopy">글로 복사</button>
       <button type="button" class="btn pri" id="exGo">파일로 저장</button>
     </div>
+  </form>
+</dialog>
+<dialog id="hDlg" class="hdlg">
+  <form method="dialog" onsubmit="return false">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 id="hT" style="margin:0">체크인 기록</h3><button type="button" class="btn sm" id="hX">닫기</button></div>
+    <p class="note">회원이 낸 주간 체크인이 모두 남아 있어요. 화살표는 바로 앞 주와 비교한 변화예요.</p>
+    <div class="htw"><table class="htb" id="hTbl"></table></div>
+    <h4 style="margin:14px 0 6px">사진 비교</h4>
+    <div class="row"><label>왼쪽 주<select id="hA"></select></label><label>오른쪽 주<select id="hB"></select></label></div>
+    <div id="hPh" class="hph"></div>
   </form>
 </dialog>
 <dialog id="clrDlg">
@@ -2052,13 +2068,34 @@ function renderChk(force){
     ${mp.length?`<div class="ciph sm" aria-label="이번 주 식단 사진">${mp.map(id=>`<a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="식단 사진" loading="lazy"></a>`).join('')}</div>`:''}
     ${bp.length?`<p class="note" style="margin:6px 0 2px">이번 주 바디체크 사진</p><div class="ciph sm" aria-label="이번 주 바디체크 사진">${bp.map(id=>`<a data-pha="${esc(id)}" href="${blobUrl(id)}" target="_blank" rel="noopener"><img data-ph="${esc(id)}" src="${blobUrl(id)}" alt="바디체크 사진" loading="lazy"></a>`).join('')}</div>`:''}
     <label class="fl"><span>코치 피드백 ${c&&c.fbAt?'· '+esc(tm(c.fbAt))+(c.seen>=c.fbAt?' · 회원 읽음':''):''}</span><textarea rows="3" maxlength="3000" data-fbid="${esc(a.id)}" placeholder="${c?'회원에게 보일 피드백을 적으세요 (자동 저장)':'미제출이어도 피드백을 남길 수 있어요'}">${esc(c&&c.fb||'')}</textarea></label>
-    <div class="acts2" style="justify-content:flex-start"><button class="btn sm" data-igo="week" data-ath="${esc(a.id)}">한눈에 보기</button><button class="btn sm" data-igo="coach" data-ath="${esc(a.id)}">코칭 리포트</button></div></article>`}).join(''):'<p class="empty">선수를 먼저 추가하세요.</p>';
+    <div class="acts2" style="justify-content:flex-start"><button class="btn sm pri" data-igo="hist" data-ath="${esc(a.id)}">체크인 기록 모아보기·비교</button><button class="btn sm" data-igo="week" data-ath="${esc(a.id)}">한눈에 보기</button><button class="btn sm" data-igo="coach" data-ath="${esc(a.id)}">코칭 리포트</button></div></article>`}).join(''):'<p class="empty">선수를 먼저 추가하세요.</p>';
 }
 $('iList').addEventListener('input',e=>{const ath=e.target.dataset.fbid;if(!ath)return;const id=ciId(ath,iW),v=e.target.value;
   const o={...(S.chk[id]||{ath,week:iW,created:Date.now()}),fb:v,fbAt:Date.now()};S.chk[id]=o;clearTimeout(fbT[id]);fbT[id]=setTimeout(()=>docSave('checkins',id,S.chk[id]),800)});
 $('iList').addEventListener('focusout',()=>setTimeout(()=>{if(!$('iList').contains(document.activeElement))renderChk(true)},60));
-$('iList').addEventListener('click',e=>{const b=e.target.closest('[data-igo]');if(!b)return;S.cur=b.dataset.ath;saveUI();
+$('iList').addEventListener('click',e=>{const b=e.target.closest('[data-igo]');if(!b)return;if(b.dataset.igo==='hist'){openHist(b.dataset.ath);return}S.cur=b.dataset.ath;saveUI();
   if(b.dataset.igo==='week'){kMon=monOf(parse(iW));location.hash='#week'}else{S.cw=iW;location.hash='#coaching'}render()});
+
+/* 체크인 기록 모아보기 · 사진 비교 */
+let hAth=null;
+function openHist(ath){hAth=ath;const a=S.athletes.find(x=>x.id===ath);$('hT').textContent=(a?a.name:'')+' · 주간 체크인 기록';renderHist(true);$('hDlg').showModal()}
+function renderHist(resetSel){
+  const pre=hAth+'_',list=Object.entries(S.chk).filter(([k,c])=>k.startsWith(pre)&&c&&(c.submitted||c.fb||c.draft)).map(([k,c])=>({w:k.slice(pre.length),c})).sort((x,y)=>x.w<y.w?-1:1);
+  const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n};
+  const arrow=(cur,prev,good)=>{const a=num(cur),b=num(prev);if(a==null||b==null||a===b)return '';const d=Math.round((a-b)*10)/10;return ` <span class="${good===0?'':((d>0)===(good>0)?'down':'up')}">${d>0?'▲':'▼'}${Math.abs(d)}</span>`};
+  const f=v=>v==null||v===''?'–':esc(v);
+  let h='<thead><tr><th>주</th><th>상태</th><th>체중</th><th>컨디션</th><th>수면</th><th>식욕</th><th>식단</th><th>운동</th><th>통증·불편</th><th>소감</th><th>질문</th><th>코치 피드백</th></tr></thead><tbody>';
+  const rows=list.map((r,i)=>{const c=r.c,p=i?list[i-1].c:{};
+    return `<tr class="${c.submitted?'':'ms'}"><td class="n">${esc(wkRange(r.w))}</td><td class="n">${c.submitted?'제출':c.draft?'작성 중':'미제출'}</td><td class="n">${f(c.weight)}${c.weight?'kg':''}${arrow(c.weight,p.weight,0)}</td><td class="n">${f(c.cond)}${c.cond?'/5':''}${arrow(c.cond,p.cond,1)}</td><td class="n">${f(c.sleep)}</td><td class="n">${f(c.appetite)}</td><td class="n">${f(c.diet)}${c.diet?'%':''}${arrow(c.diet,p.diet,1)}</td><td class="n">${f(c.sessions)}${c.sessions?'회':''}${arrow(c.sessions,p.sessions,1)}</td><td class="tx">${f(c.pain)}</td><td class="tx">${f(c.how)}</td><td class="tx">${f(c.q)}</td><td class="tx">${f(c.fb)}</td></tr>`}).reverse();
+  $('hTbl').innerHTML=h+(rows.join('')||'<tr><td colspan="12">아직 낸 체크인이 없어요.</td></tr>')+'</tbody>';
+  const ph=list.filter(r=>BODY.some(([k])=>okId((r.c.photos||{})[k])));
+  const opt=ph.map(r=>`<option value="${esc(r.w)}">${esc(wkRange(r.w))}</option>`).join('')||'<option value="">사진 없음</option>';
+  if(resetSel){$('hA').innerHTML=opt;$('hB').innerHTML=opt;if(ph.length){$('hA').value=ph[0].w;$('hB').value=ph[ph.length-1].w}}
+  const get=w=>(S.chk[pre+w]||{}).photos||{};const A=get($('hA').value),B=get($('hB').value);
+  const cell=(P,k,l)=>okId(P[k])?`<a data-pha="${esc(P[k])}" href="${blobUrl(P[k])}" target="_blank" rel="noopener"><img data-ph="${esc(P[k])}" src="${blobUrl(P[k])}" alt="${l}"></a>`:'<span class="c">사진 없음</span>';
+  $('hPh').innerHTML=ph.length?'<span></span><span class="hd">'+esc($('hA').value?wkRange($('hA').value):'')+'</span><span class="hd">'+esc($('hB').value?wkRange($('hB').value):'')+'</span>'+BODY.map(([k,l])=>`<b>${l}</b>${cell(A,k,l)}${cell(B,k,l)}`).join(''):'<p class="note" style="grid-column:1/-1">체크인에 올린 정면·측면·후면 사진이 아직 없어요.</p>';
+}
+$('hA').addEventListener('change',()=>renderHist(false));$('hB').addEventListener('change',()=>renderHist(false));$('hX').onclick=()=>$('hDlg').close();
 $('iPrev').onclick=()=>{const d=parse(iW);d.setDate(d.getDate()-7);iW=ymd(d);renderChk(true)};
 $('iNext').onclick=()=>{const d=parse(iW);d.setDate(d.getDate()+7);iW=ymd(d);renderChk(true)};
 $('iThis').onclick=()=>{iW=sunday(new Date());renderChk(true)};
