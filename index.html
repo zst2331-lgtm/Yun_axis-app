@@ -267,7 +267,24 @@ body.mode-t #mem{display:none!important}
 .mtop h1{font-size:24px;margin:0}
 .mtop .msub{font-size:14px;margin:2px 0 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .mtop .msub button{border:0;background:none;text-decoration:underline;color:inherit;font-size:13px;padding:4px;min-height:32px}
-.mtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.mcalh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mcalh b{flex:1;font-size:17px;text-align:center}
+.mcg{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.mcg .dw{font-size:12px;font-weight:800;text-align:center;color:var(--mute);padding:2px 0}
+.mcg .dw:first-child{color:#d6335b}
+.mcd{border:1px solid var(--line);border-radius:6px;min-height:62px;padding:2px;font-size:10px;line-height:1.25;background:var(--card);color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:1px;overflow:hidden;cursor:pointer;font-family:inherit}
+.mcd.out{opacity:.35}.mcd.td{outline:3px solid var(--em);outline-offset:-2px}
+.mcd .n{font-weight:800;font-size:12px}
+.mcd .l{display:block;border-radius:3px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#00a86b;color:#fff}
+.mcd .l.pl{background:transparent;color:var(--emd);border:1px dashed var(--em)}.mcd .l.cr{background:#2f6fed}
+.mcd .l.st{background:var(--pink);color:var(--pinkink)}.mcd .l.ok::after{content:' ✓'}
+.myr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:start}
+.mym{border:2px solid var(--line);border-radius:10px;padding:6px;background:var(--card);cursor:pointer;text-align:left;color:var(--ink);font-family:inherit;display:block;width:100%;min-height:0;font-weight:400}
+.mym h3{margin:0 0 4px;font-size:14px}.mym .g{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.mym .g i{display:block;aspect-ratio:1;border-radius:3px;font-size:8px;font-style:normal;text-align:center;line-height:1.9;color:var(--mute)}
+.mym .g i.w{background:#00a86b;color:#fff}.mym .g i.c{background:#2f6fed;color:#fff}.mym .g i.p{box-shadow:inset 0 0 0 1px #00a86b;color:var(--emd)}.mym .g i.s{border-bottom:3px solid #e8457a}.mym .g i.td{outline:2px solid var(--ink)}
+.mym small{display:block;margin-top:4px;color:var(--mute);font-size:11px}
+.mleg .lp::before{outline:1px dashed #00a86b}.mleg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.mleg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
 .mtabs button{border:2px solid #04140d;background:transparent;color:#04140d;border-radius:10px;min-height:44px;font-weight:800;font-size:15px;padding:4px}
 .mtabs button[aria-pressed=true]{background:#04140d;color:#fff}
 .mtabs button .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6335b;margin-left:4px;vertical-align:2px}
@@ -526,7 +543,7 @@ body.mode-t #mem{display:none!important}
   <div class="mtop">
     <h1 id="mHi">BMS</h1>
     <div class="msub" id="mSub">불러오는 중…</div>
-    <nav class="mtabs" id="mTabs" hidden><button type="button" data-mt="today" aria-pressed="true">오늘</button><button type="button" data-mt="week" aria-pressed="false">주간 체크인</button><button type="button" data-mt="fb" aria-pressed="false">코치 피드백</button></nav>
+    <nav class="mtabs" id="mTabs" hidden><button type="button" data-mt="today" aria-pressed="true">오늘</button><button type="button" data-mt="cal" aria-pressed="false">일정</button><button type="button" data-mt="week" aria-pressed="false">체크인</button><button type="button" data-mt="fb" aria-pressed="false">코치 피드백</button></nav>
     <button type="button" id="mInst2" class="minst" hidden>홈 화면에 앱 설치하기</button>
   </div>
   <div id="mWarn" class="mbody" hidden></div>
@@ -579,6 +596,15 @@ body.mode-t #mem{display:none!important}
     </div></div>
   </div>
 
+  <div id="mCal" class="mbody" hidden>
+    <div class="mcard"><h2><span>내 일정</span><span class="mseg" id="mCalV" style="--n:2;min-width:130px"><button type="button" data-v="m" aria-pressed="true">1달</button><button type="button" data-v="y" aria-pressed="false">1년</button></span></h2>
+      <div class="in">
+        <div class="mcalh"><button type="button" class="btn" id="mcPrev" aria-label="이전">◀</button><b id="mcT"></b><button type="button" class="btn" id="mcNext" aria-label="다음">▶</button><button type="button" class="btn" id="mcNow">오늘</button></div>
+        <div id="mcBody"></div>
+        <div class="mleg"><span style="--c:#00a86b">운동</span><span style="--c:#fff;box-shadow:none" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span><span style="--c:#e8457a">스텍</span></div>
+        <p class="mempty" style="margin:0;font-size:13px" id="mcHint">날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.</p>
+      </div></div>
+  </div>
   <div id="mFb" class="mbody" hidden>
     <div class="mcard"><h2 class="pk">코치 피드백</h2><div class="in"><div class="mhist" id="mFbList"></div></div></div>
   </div>
@@ -1714,7 +1740,7 @@ function renderMember(full){
   if(M.ath&&M.ath[0]==='?'&&S.athletes.length){const c=M.ath.slice(1),a=S.athletes.find(x=>normCode(x.code)===c);M.ath=a?a.id:null}
   const a=mAth();
   if(a)S.cur=a.id;
-  ['mLogin','mToday','mWeek','mFb'].forEach(x=>$(x).hidden=true);$('mTabs').hidden=!a;
+  ['mLogin','mToday','mWeek','mFb','mCal'].forEach(x=>$(x).hidden=true);$('mTabs').hidden=!a;
   if(!a){
     $('mHi').textContent='BMS';$('mSub').textContent=loading?'불러오는 중…':'Be More Solid · 회원 전용 기록장';
     if(!loading||!M.ath){$('mLogin').hidden=false}
@@ -1728,6 +1754,7 @@ function renderMember(full){
   renderMWarn();
   if(M.tab==='today'){$('mToday').hidden=false;renderMToday(full)}
   else if(M.tab==='week'){$('mWeek').hidden=false;renderMWeek(full)}
+  else if(M.tab==='cal'){$('mCal').hidden=false;renderMCal()}
   else {$('mFb').hidden=false;renderMFb()}
 }
 document.addEventListener('click',e=>{if(e.target.id==='mOut'){try{localStorage.removeItem('omt-mcode')}catch(err){}M.ath=null;M.tab='today';renderMember(true)}});
@@ -1800,6 +1827,45 @@ $('mMealIn').addEventListener('change',async e=>{
 });
 const mStep=n=>{const d=parse(M.ds);d.setDate(d.getDate()+n);M.ds=ymd(d);renderMToday(true)};
 $('mdPrev').onclick=()=>mStep(-1);$('mdNext').onclick=()=>mStep(1);$('mdToday').onclick=()=>{M.ds=ymd(new Date());renderMToday(true)};
+
+/* 일정 (1달 · 1년) */
+const MC={v:'m',a:null};
+function mcDay(ds){
+  const P=mPlans(ds).map(([,w])=>w),st=doses(ds),d=mDaily(ds);
+  return {P,st,d};
+}
+function renderMCal(){
+  if(!MC.a){const t=new Date();MC.a=new Date(t.getFullYear(),t.getMonth(),1)}
+  const today=ymd(new Date()),y=MC.a.getFullYear(),m=MC.a.getMonth();
+  document.querySelectorAll('#mCalV button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===MC.v)));
+  if(MC.v==='m'){
+    $('mcT').textContent=y+'년 '+(m+1)+'월';
+    const first=new Date(y,m,1),start=new Date(first);start.setDate(1-first.getDay());
+    let h=DOW.map(x=>`<div class="dw">${x}</div>`).join('');
+    for(let i=0;i<42;i++){const dt=new Date(start);dt.setDate(start.getDate()+i);if(i===35&&dt.getMonth()!==m)break;
+      const ds=ymd(dt),{P,st,d}=mcDay(ds);
+      const lines=P.slice(0,2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>2?`<span class="l pl">+${P.length-2}</span>`:'')
+        +(st.length?`<span class="l st${st.every(x=>isDone(x.key))?' ok':''}">${esc(st.length===1?st[0].m.name:'스텍 '+st.length)}</span>`:'');
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${lines}</button>`}
+    $('mcBody').innerHTML='<div class="mcg">'+h+'</div>';$('mcHint').textContent='날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.';
+  }else{
+    $('mcT').textContent=y+'년';let h='';
+    for(let mm=0;mm<12;mm++){const first=new Date(y,mm,1),days=new Date(y,mm+1,0).getDate();let g='',nw=0,np=0;
+      for(let k=0;k<first.getDay();k++)g+='<i></i>';
+      for(let dd=1;dd<=days;dd++){const ds=ymd(new Date(y,mm,dd)),{P,st}=mcDay(ds);const done=P.some(w=>w.type==='train'||!w.type),care=!done&&P.some(w=>w.type==='care'),pl=P.some(w=>w.type==='plan');if(done)nw++;else if(pl)np++;
+        g+=`<i class="${done?'w':care?'c':pl?'p':''}${st.length?' s':''}${ds===today?' td':''}">${dd}</i>`}
+      h+=`<button type="button" class="mym" data-mym="${mm}"><h3>${mm+1}월</h3><div class="g">${g}</div><small>${nw?'운동 '+nw+'일':''}${nw&&np?' · ':''}${np?'계획 '+np+'일':''}${!nw&&!np?'일정 없음':''}</small></button>`}
+    $('mcBody').innerHTML='<div class="myr">'+h+'</div>';$('mcHint').textContent='달을 누르면 그 달 일정을 크게 볼 수 있어요.';
+  }
+}
+$('mCalV').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MC.v=b.dataset.v;renderMCal()});
+$('mcPrev').onclick=()=>{MC.a=MC.v==='m'?new Date(MC.a.getFullYear(),MC.a.getMonth()-1,1):new Date(MC.a.getFullYear()-1,MC.a.getMonth(),1);renderMCal()};
+$('mcNext').onclick=()=>{MC.a=MC.v==='m'?new Date(MC.a.getFullYear(),MC.a.getMonth()+1,1):new Date(MC.a.getFullYear()+1,MC.a.getMonth(),1);renderMCal()};
+$('mcNow').onclick=()=>{const t=new Date();MC.a=new Date(t.getFullYear(),t.getMonth(),1);renderMCal()};
+$('mcBody').addEventListener('click',e=>{
+  const d=e.target.closest('[data-mcd]');if(d){M.ds=d.dataset.mcd;M.tab='today';renderMember(true);scrollTo(0,0);return}
+  const y=e.target.closest('[data-mym]');if(y){MC.a=new Date(MC.a.getFullYear(),+y.dataset.mym,1);MC.v='m';renderMCal()}
+});
 
 /* 주간 체크인 */
 const BODY=[['front','정면'],['side','측면'],['back','후면']];
