@@ -19,3 +19,8 @@ Claude 아티팩트 '투약 스케줄 캘린더 v2'를 Supabase 저장소로 옮
 5. 앱 주소에서 '트레이너 화면 열기' → 처음 가입 (첫 계정만 트레이너)
 
 AI 기능(자연어 입력, 카톡 문구, 운동 평가, 식단 AI)은 Claude 밖에서는 동작하지 않아 숨겨져 있습니다.
+
+## AI칸 (트레이너 전용)
+- 스케쥴 화면의 AI칸은 Supabase 함수 `bms-ai`(코드: `supabase/functions/bms-ai/index.ts`)를 거쳐 Claude(claude-opus-5-6)를 부릅니다.
+- 설정: Supabase → Edge Functions → Secrets에 `ANTHROPIC_API_KEY` 추가 → 새 함수 `bms-ai`를 에디터로 만들고 위 코드를 붙여넣어 Deploy → 함수 설정에서 "Verify JWT" 끄기(함수가 직접 트레이너인지 확인함).
+- API 키는 코드·저장소·채팅에 절대 넣지 않습니다.

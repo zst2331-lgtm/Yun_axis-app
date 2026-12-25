@@ -109,12 +109,55 @@
     return {id:path,url:'',sizeBytes:blob.size,contentType:blob.type};
   }};
 
+  /* ---------- AI (트레이너 전용, Supabase 함수 bms-ai → Claude) ---------- */
+  const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
+  function jsonFix(t){
+    t=String(t||'').replace(/```(?:json)?/gi,'').trim();
+    const i=t.search(/[\[{]/);if(i<0)throw {code:'invalid_json'};t=t.slice(i);
+    try{return JSON.parse(t)}catch(e){}
+    const j=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));
+    if(j>0){try{return JSON.parse(t.slice(0,j+1))}catch(e){}}
+    // 잘린 JSON: 열린 괄호 닫기
+    let st=[],q=false,esc=false;for(const c of t){if(q){if(esc)esc=false;else if(c==='\\')esc=true;else if(c==='"')q=false;continue}
+      if(c==='"')q=true;else if(c==='{'||c==='[')st.push(c==='{'?'}':']');else if(c==='}'||c===']')st.pop()}
+    let u=t.replace(/,\s*$/,'');if(q)u+='"';u+=st.reverse().join('');
+    try{return JSON.parse(u)}catch(e){throw {code:'invalid_json'}}
+  }
+  async function callAI(input,opts,asJson){
+    opts=opts||{};
+    const {data:{session}}=await sb.auth.getSession();
+    if(!session||session.user.is_anonymous)throw {code:'not_granted'};
+    let msgs=typeof input==='string'?[{role:'user',content:input}]:JSON.parse(JSON.stringify(input||[]));
+    const imgs=Array.from(opts.images||[]);
+    if(imgs.length){const last=msgs[msgs.length-1];const blocks=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content;
+      for(const b of imgs.slice(0,8))blocks.unshift({type:'image',source:{type:'base64',media_type:/png|webp|gif/.test(b.type||'')?b.type:'image/jpeg',data:await b64(b)}});last.content=blocks}
+    let res;
+    try{res=await fetch(CFG.url+'/functions/v1/bms-ai',{method:'POST',signal:opts.signal,
+      headers:{'Content-Type':'application/json',apikey:CFG.key,Authorization:'Bearer '+session.access_token},
+      body:JSON.stringify({input:msgs,json:!!asJson,effort:opts.effort})})}
+    catch(e){if(e&&e.name==='AbortError')throw {code:'cancelled'};throw {code:'network'}}
+    let d={};try{d=await res.json()}catch(e){}
+    if(res.status===404)throw {code:'ai_setup'};
+    if(res.status===401||res.status===403)throw {code:d.error==='not_trainer'?'not_granted':'ai_auth'};
+    if(res.status===429)throw {code:'rate_limited'};
+    if(d.error==='no_key'||d.error==='bad_key')throw {code:'ai_key'};
+    if(d.error==='refusal')throw {code:'refusal'};
+    if(!res.ok||d.error)throw {code:'ai_fail',message:d.detail||d.error};
+    if(opts.onText)try{opts.onText({text:d.text})}catch(e){}
+    return d.text;
+  }
+  const sample=(input,opts)=>callAI(input,opts,false);
+  sample.json=async(input,opts)=>{const t=await callAI(input,opts,true);try{return jsonFix(t)}catch(e){throw {code:'invalid_json',text:t}}};
+  sample.limits=async()=>({});
+  OMT.aiMsg=c=>({ai_setup:'AI 연결이 아직 설정되지 않았어요. (Supabase에 bms-ai 함수 등록 필요)',ai_key:'AI 키가 없거나 틀렸어요. Supabase 비밀값 ANTHROPIC_API_KEY를 확인해 주세요.',ai_auth:'AI 함수가 로그인을 확인하지 못했어요. 함수 설정에서 Verify JWT를 꺼 주세요.',not_granted:'트레이너로 로그인해야 AI를 쓸 수 있어요.',network:'인터넷 연결을 확인해 주세요.',refusal:'AI가 이 요청은 처리하지 않았어요. 표현을 바꿔 다시 적어 주세요.'})[c]||'';
+
   /* ---------- claude.use 대체 ---------- */
   window.claude={use(name){
     if(!sb)return Promise.resolve(null);
     if(name==='db')return dbReady.then(()=>db);
     if(name==='user')return Promise.resolve({isOwner:async()=>{await first;return role==='trainer'},canEdit:async()=>{await first;return role==='trainer'}});
     if(name==='assets')return dbReady.then(()=>assets);
-    return Promise.resolve(null); // sample(AI), downloads 등은 이 앱에서 쓰지 않음
+    if(name==='sample')return Promise.resolve(sample);
+    return Promise.resolve(null); // downloads 등은 이 앱에서 쓰지 않음
   }};
 })();

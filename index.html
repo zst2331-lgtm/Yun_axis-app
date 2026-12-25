@@ -366,10 +366,10 @@ body.mode-t #mem{display:none!important}
     </div>
     <div id="cal"></div>
     <div class="ai" id="aiBox">
-      <h3>AI로 입력하기</h3>
-      <div id="aiLog" class="ailog" aria-live="polite"><p class="note">예: “다음 주부터 4주간 월·수·금 보충제 A 1회분 추가해줘”, “12월 20일은 보충제 B 빼줘”, “이번 주를 1주차로 하고 번호 매겨줘”</p></div>
+      <h3>AI칸 · 훈련·일정 말로 입력</h3>
+      <div id="aiLog" class="ailog" aria-live="polite"><p class="note">예: “다음 주부터 4주간 월 가슴·삼두, 수 등·이두, 금 하체 — 메인 2개 서브 3개”, “오늘 스쿼트 100kg 5회 5세트, 레그프레스 200kg 12회 3세트 했어”, “이번 주를 1주차로 하고 번호 매겨줘”</p></div>
       <form id="aiForm" class="aiform">
-        <textarea id="aiIn" rows="2" maxlength="1000" placeholder="일정 변경을 말로 적어 주세요 (Enter로 보내기, Shift+Enter 줄바꿈)"></textarea>
+        <textarea id="aiIn" rows="2" maxlength="1000" placeholder="훈련 계획·오늘 한 운동·일정 변경을 말로 적어 주세요 (Enter 보내기, Shift+Enter 줄바꿈)"></textarea>
         <button type="submit" class="btn pri" id="aiSend">보내기</button>
         <button type="button" class="btn" id="aiStop" hidden>중지</button>
       </form>
@@ -1086,6 +1086,9 @@ action 종류:
 {"type":"delete","id":"약물 id"}  — 약물 전체 삭제
 {"type":"skip","id":"약물 id","date":"YYYY-MM-DD"} — 그 날만 제외
 {"type":"week","date":"YYYY-MM-DD(그 주의 일요일)","label":"3"} — 주차 칸 입력
+{"type":"log","date":"YYYY-MM-DD","title":"하체","ex":[{"name":"스쿼트","sets":[{"kg":100,"reps":5}]}],"memo":""} — 이미 한 운동(실제 기록)을 그 날짜에 저장
+  - "했어/했음/완료" 등 과거형이면 log, 앞으로 할 루틴이면 train. 날짜를 말하지 않으면 context.selectedDate.
+  - "100kg 5회 5세트"는 sets에 {"kg":100,"reps":5}를 5번. 무게를 말하지 않았으면 kg는 "". 세트 없이 마사지·스트레칭·재활 등 메모만 있으면 ex는 []로 두고 memo에 적는다.
 {"type":"train","title":"어깨·가슴","days":[1],"start":"YYYY-MM-DD","end":"YYYY-MM-DD","ex":[{"name":"오버헤드 프레스","sets":3,"reps":"6-8","role":"메인"}],"memo":""} — 훈련(웨이트) 루틴을 캘린더에 '훈련 계획'으로 넣기
   - 분할 루틴은 요일마다 action을 하나씩 만든다(예: 월 어깨·가슴, 수 등·팔, 금 하체·어깨 → train 3개, 각각 days 한 요일).
   - "메인 N종목 서브 M종목"이면 그 수를 정확히 지켜 ex를 고르고 role을 "메인"/"서브"로 표시한다. 메인은 다관절·고중량 위주(sets 3~4, reps "5-8" 또는 "6-10"), 서브는 고립·보조 위주(sets 2~3, reps "10-15"). 사용자가 세트·횟수·종목을 말했으면 그대로 따른다.
@@ -1097,6 +1100,7 @@ function describe(a){
   if(a.type==='delete')return '삭제: '+(m?m.name:'(찾을 수 없음)');
   if(a.type==='skip')return '그날 제외: '+(m?m.name:'(찾을 수 없음)')+' · '+a.date;
   if(a.type==='week')return '주차: '+a.date+' 주 → '+a.label+'주차';
+  if(a.type==='log')return '운동 기록: '+a.date+' · '+(a.title||'운동')+((a.ex||[]).length?'\n   '+(a.ex||[]).map(e=>e.name+' '+(e.sets||[]).map(x=>(x.kg!==''&&x.kg!=null?x.kg+'kg×':'')+(x.reps||'')).join(', ')).join(' / '):'')+(a.memo?'\n   메모: '+a.memo:'');
   if(a.type==='train'){const ds=trainDates(a);return '훈련 계획: '+(a.title||'훈련')+' · 매주 '+(a.days||[]).map(d=>DOW[d]).join('·')+' · '+a.start+(a.end?' ~ '+a.end:'')+' ('+ds.length+'회)\n   '+(a.ex||[]).map(e=>(e.role?'['+e.role+'] ':'')+e.name+' '+(e.sets||3)+'×'+(e.reps||'')).join(', ')}
   return '알 수 없는 변경';
 }
@@ -1107,6 +1111,7 @@ function validAction(a){
   if(a.type==='delete')return S.meds.some(m=>m.id===a.id&&m.ath===S.cur);
   if(a.type==='skip')return S.meds.some(m=>m.id===a.id&&m.ath===S.cur)&&isDate(a.date);
   if(a.type==='week')return isDate(a.date)&&a.label!=null;
+  if(a.type==='log')return isDate(a.date)&&((Array.isArray(a.ex)&&a.ex.length)||String(a.memo||'').trim());
   if(a.type==='train')return Array.isArray(a.days)&&a.days.length&&Array.isArray(a.ex)&&a.ex.length&&isDate(a.start)&&trainDates(a).length>0;
   return false;
 }
@@ -1131,6 +1136,11 @@ async function applyActions(list){
       for(const ds of trainDates(a)){const id=S.cur+'_'+ds+'_'+uid(),obj={ath:S.cur,date:ds,type:'plan',title:String(a.title||'훈련').slice(0,40),min:'',kcal:'',vol:'',memo:String(a.memo||'').slice(0,500),db2:true,ex,created:Date.now(),updated:Date.now()};
         S.wo[id]=obj;if(mode==='db'){try{await db.doc('workouts/'+id).set(obj)}catch(e){}}}
       if(mode!=='db')saveLocal();
+    }
+    else if(a.type==='log'){
+      const ex=(Array.isArray(a.ex)?a.ex:[]).slice(0,20).map(e=>({name:String(e.name||'운동').slice(0,40),sets:(Array.isArray(e.sets)?e.sets:[]).slice(0,20).map(x=>({kg:x&&x.kg!==''&&x.kg!=null&&!isNaN(+x.kg)?+x.kg:'',reps:x&&x.reps!=null&&!isNaN(parseInt(x.reps))?parseInt(x.reps):''}))}));
+      const id=S.cur+'_'+a.date+'_'+uid(),obj={ath:S.cur,date:a.date,type:ex.length?'train':'care',title:String(a.title||'').slice(0,40),min:'',kcal:'',vol:'',memo:String(a.memo||'').slice(0,2000),db2:true,ex,created:Date.now(),updated:Date.now()};
+      S.wo[id]=obj;if(mode==='db'){try{await db.doc('workouts/'+id).set(obj)}catch(e){}}else saveLocal();
     }
     else if(a.type==='week'){const d=parse(a.date);d.setDate(d.getDate()-d.getDay());const ds=ymd(d),id=S.cur+'_'+ds,obj={ath:S.cur,week:ds,label:String(a.label).slice(0,4)};if(mode==='db')S.weeks[id]=obj;await put('weeks',id,obj)}
     n++;
@@ -1164,6 +1174,7 @@ $('aiForm').addEventListener('submit',async e=>{
   }catch(err){
     const c=err&&err.code;
     if(c==='cancelled')bot.textContent='중지했습니다.';
+    else if(window.OMT&&OMT.aiMsg&&OMT.aiMsg(c))bot.textContent=OMT.aiMsg(c);
     else if(c==='not_granted'||c==='sampling_disabled'){bot.textContent='이 화면에서는 AI를 쓸 수 없습니다.';}
     else if(c==='rate_limited')bot.textContent='요청이 많습니다. 잠시 후 다시 시도해 주세요.';
     else if(c==='invalid_json')bot.textContent='요청을 이해하지 못했습니다. 조금 더 구체적으로 적어 주세요.';
