@@ -6,6 +6,9 @@ Claude 아티팩트 '투약 스케줄 캘린더 v2'를 Supabase 저장소로 옮
 ## 파일
 - index.html, diet.html: 앱 화면 (v2와 같은 코드)
 - omt-cloud.js: 저장·로그인·사진을 Supabase에 연결
+- consent-text.js: 개인정보 동의 문구, 처리방침, 켜기 스위치(on)
+- consent.js, consent.css, privacy.html: 동의 화면과 처리방침 페이지
+- consent.sql: 동의 기록 저장용 SQL (setup.sql 다음에 한 번 실행)
 - config.js: Supabase 주소와 anon 키
 - setup.sql: Supabase SQL Editor에 한 번 실행
 - lib/supabase.js: supabase-js 2.120.0

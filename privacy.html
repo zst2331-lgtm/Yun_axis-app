@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>개인정보 처리방침 · BMS</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="consent.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eaf6f0);--mute:light-dark(#5d6661,#93a89d);--em:#00a86b;--emd:light-dark(#00875a,#2fd39a);--line:light-dark(#0b0b0b,#2d4a3d);--soft:light-dark(#f2f7f4,#0b2219);--card:light-dark(#fff,#071d14)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header{background:var(--em);color:#04140d;padding:18px 16px}
+header h1{margin:0;font-size:26px}header a{color:inherit;font-weight:700;display:inline-block;padding:8px 0}
+header div,main{max-width:720px;margin:0 auto}
+main{padding:16px 16px 60px}
+</style>
+</head>
+<body>
+<header><div><h1>개인정보 처리방침</h1><a href="./">앱으로 돌아가기</a></div></header>
+<main id="policy" class="cpol"></main>
+<script src="consent-text.js"></script>
+<script>document.getElementById('policy').innerHTML=BMS_CONSENT.policyHTML()</script>
+</body>
+</html>
