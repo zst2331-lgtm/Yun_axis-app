@@ -127,6 +127,7 @@
     opts=opts||{};
     const {data:{session}}=await sb.auth.getSession();
     if(!session||session.user.is_anonymous)throw {code:'not_granted'};
+    if(window.BMS_aiAllowed&&!window.BMS_aiAllowed())throw {code:'no_consent'};
     let msgs=typeof input==='string'?[{role:'user',content:input}]:JSON.parse(JSON.stringify(input||[]));
     const imgs=Array.from(opts.images||[]);
     if(imgs.length){const last=msgs[msgs.length-1];const blocks=typeof last.content==='string'?[{type:'text',text:last.content}]:last.content;
@@ -149,7 +150,7 @@
   const sample=(input,opts)=>callAI(input,opts,false);
   sample.json=async(input,opts)=>{const t=await callAI(input,opts,true);try{return jsonFix(t)}catch(e){throw {code:'invalid_json',text:t}}};
   sample.limits=async()=>({});
-  OMT.aiMsg=c=>({ai_setup:'AI가 아직 연결되지 않았어요. 지금은 v2에서 "BMS 앱용 복사"한 내용을 붙여넣어 쓸 수 있어요. (말로 바로 쓰려면 Anthropic 충전 + Supabase 연결 필요)',ai_key:'AI 키가 없거나 틀렸어요. Supabase 비밀값 ANTHROPIC_API_KEY를 확인해 주세요.',ai_auth:'AI 함수가 로그인을 확인하지 못했어요. 함수 설정에서 Verify JWT를 꺼 주세요.',not_granted:'트레이너로 로그인해야 AI를 쓸 수 있어요.',network:'인터넷 연결을 확인해 주세요.',refusal:'AI가 이 요청은 처리하지 않았어요. 표현을 바꿔 다시 적어 주세요.'})[c]||'';
+  OMT.aiMsg=c=>({ai_setup:'AI가 아직 연결되지 않았어요. 지금은 v2에서 "BMS 앱용 복사"한 내용을 붙여넣어 쓸 수 있어요. (말로 바로 쓰려면 Anthropic 충전 + Supabase 연결 필요)',ai_key:'AI 키가 없거나 틀렸어요. Supabase 비밀값 ANTHROPIC_API_KEY를 확인해 주세요.',ai_auth:'AI 함수가 로그인을 확인하지 못했어요. 함수 설정에서 Verify JWT를 꺼 주세요.',no_consent:'이 회원은 AI 분석에 동의하지 않아서 AI를 쓸 수 없어요.',not_granted:'트레이너로 로그인해야 AI를 쓸 수 있어요.',network:'인터넷 연결을 확인해 주세요.',refusal:'AI가 이 요청은 처리하지 않았어요. 표현을 바꿔 다시 적어 주세요.'})[c]||'';
 
   /* ---------- claude.use 대체 ---------- */
   window.claude={use(name){

@@ -13,6 +13,9 @@
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
 <script src="omt-cloud.js"></script>
+<script src="consent-text.js"></script>
+<script src="consent.js"></script>
+<link rel="stylesheet" href="consent.css">
 <title>BMS · Be More Solid</title>
 <meta name="claude:search" content="선수별 투약·보충제 스케줄을 월간/주간 캘린더로 관리하고, 3페이지에서 체성분·운동량·질환에 맞춘 하루 칼로리와 식단 시간표를 만들며, 4페이지에서 운동 앱 기록을 붙여넣어 종목·세트·볼륨을 저장하며, 2페이지에서 인바디 기록지 형식으로 주차별 체성분·피드백·훈련을 기록하는 코칭 도구입니다. 약물명, 용량, 복용 시간, 주기(매일, 격일, 요일별, 사이클 on/off)를 직접 입력하고 날짜별로 복용 완료를 체크합니다. 흰 바탕에 에메랄드와 연분홍 블록으로 된 약 상자 라벨 같은 디자인의 복약 플래너입니다. 회원은 코드를 넣어 휴대폰에서 오늘 할 일 체크, 체중·식단 기록, 주간 체크인과 체형 사진 제출을 하고 코치 피드백을 받는 온라인 코칭 버전입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -377,6 +380,7 @@ body.mode-t #mem{display:none!important}
   <h1 id="hTitle">스케쥴</h1>
   <p class="sub" id="hSub">날짜를 더블클릭하면 훈련·영양·스텍 중에 골라 일정을 추가하고, 요일 머리글을 더블클릭하면 매주 그 요일 반복으로 추가합니다.</p>
   <div class="ath" id="ath" role="group" aria-label="선수 선택"></div>
+  <div class="cwait" id="csBoard" hidden></div>
 </div></header>
 
 <main id="pg1">
@@ -567,8 +571,10 @@ body.mode-t #mem{display:none!important}
     <button type="button" class="btn mbig" id="mInst" hidden>홈 화면에 앱 설치</button>
     <p class="mstat" id="mLoginMsg" aria-live="polite"></p>
     <p class="mempty" style="font-size:13px">트레이너라면 <button type="button" id="mTrainer" style="border:0;background:none;color:inherit;text-decoration:underline;padding:4px;min-height:32px">트레이너 화면 열기</button></p>
+    <a class="clink" id="mPolicy" href="privacy.html" target="_blank" rel="noopener" hidden>개인정보 처리방침</a>
   </div>
 
+  <div id="mConsent" class="mbody" hidden></div>
   <div id="mToday" class="mbody" hidden>
     <div class="mdate"><button type="button" class="btn" id="mdPrev" aria-label="전날">◀</button><b id="mdT"></b><button type="button" class="btn" id="mdNext" aria-label="다음날">▶</button><button type="button" class="btn" id="mdToday">오늘</button></div>
     <div class="mcard"><h2>오늘 할 일 <span class="mbadge" id="mTodoCnt"></span></h2><div class="in" id="mTodo"></div></div>
@@ -634,6 +640,7 @@ body.mode-t #mem{display:none!important}
     <div class="mcard"><h2 class="pk">코치 피드백</h2><div class="in"><div class="mhist" id="mFbList"></div></div></div>
   </div>
 </div>
+<dialog id="csDlg"></dialog>
 <dialog id="tLogin"><form method="dialog" onsubmit="return false">
   <h3>트레이너 로그인</h3>
   <label>이메일<input type="email" id="tlEmail" autocomplete="username"></label>
@@ -773,6 +780,8 @@ body.mode-t #mem{display:none!important}
     <label>선수 이름<input type="text" id="aName" required maxlength="30"></label>
     <label>메모 (종목, 시즌 등)<input type="text" id="aMemo" maxlength="60"></label>
     <label>회원 코드 (회원이 링크에서 입력)<span class="codebox"><input type="text" id="aCode" maxlength="12" autocomplete="off" spellcheck="false"><button type="button" class="btn sm" id="aCodeNew">새로 만들기</button><button type="button" class="btn sm" id="aCodeCopy">안내 문구 복사</button></span></label>
+    <label class="cck" id="aKidRow" hidden><input type="checkbox" id="aKid"><span>만 14세 미만 회원이고, 보호자 동의를 서면이나 전화로 확인했어요</span></label>
+    <p class="note" id="aConsent" hidden></p>
     <p class="note">코드를 아는 사람만 그 회원 화면을 열 수 있어요. 코드를 바꾸면 예전 코드는 바로 막힙니다.</p>
     <div class="acts">
       <button type="button" class="btn del" id="aDel" hidden>선수 삭제</button>
@@ -877,6 +886,7 @@ function renderAth(){
   $('ath').innerHTML=(S.athletes.length?`<select class="athsel" id="athSel" aria-label="선수 선택">${S.athletes.map(a=>`<option value="${esc(a.id)}" ${a.id===S.cur?'selected':''}>${esc(a.name)}</option>`).join('')}</select>`:'')
    +(S.cur?`<button class="chip add" id="editAth">선수 정보 수정</button><button class="chip add rmath" id="delAth">선수 삭제</button>`:'')
    +`<button class="chip add" id="addAth">+ 선수 추가</button>`;
+  if(window.BMSConsent)BMSConsent.board();
 }
 function range(){
   const a=S.anchor;
@@ -1037,11 +1047,13 @@ $('cal').addEventListener('dragend',()=>{dragSrc=null;$('cal').querySelectorAll(
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,dialog')||$('pg1').hidden||MODE!=='t')return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 
 /* athlete dialog */
-function openAth(a){editAth=a;$('athDlgT').textContent=a?'선수 정보 수정':'선수 추가';$('aName').value=a?a.name:'';$('aMemo').value=a?a.memo||'':'';$('aCode').value=a&&a.code||newCode();$('aDel').hidden=!a;$('athDlg').showModal()}
+function openAth(a){editAth=a;$('athDlgT').textContent=a?'선수 정보 수정':'선수 추가';$('aName').value=a?a.name:'';$('aMemo').value=a?a.memo||'':'';$('aCode').value=a&&a.code||newCode();$('aDel').hidden=!a;
+  const on=BMS_CONSENT.live(),cs=a&&on?BMSConsent.status(a.id):'';$('aKidRow').hidden=!on;$('aKid').checked=!!(a&&a.guardian);$('aConsent').textContent=cs;$('aConsent').hidden=!cs;$('athDlg').showModal()}
 $('aCancel').onclick=()=>$('athDlg').close();
 $('athForm').addEventListener('submit',e=>{e.preventDefault();const name=$('aName').value.trim();if(!name)return;const id=editAth?editAth.id:uid();
   let code=normCode($('aCode').value);if(!code||S.athletes.some(x=>x.id!==id&&normCode(x.code)===code)){if(code)toast('다른 회원이 쓰는 코드라 새 코드로 바꿨어요.');code=newCode()}
   const obj={name,memo:$('aMemo').value.trim(),code,created:editAth?.created||Date.now()};
+  if($('aKid').checked)obj.guardian=editAth?.guardian||{at:Date.now()};
   if(mode==='db'){const i=S.athletes.findIndex(x=>x.id===id);if(i>=0)S.athletes[i]={...obj,id};else S.athletes.push({...obj,id})}
   S.cur=id;saveUI();put('athletes',id,obj);$('athDlg').close();render()});
 $('aDel').onclick=()=>{
@@ -1280,7 +1292,7 @@ function showPlan(bot,acts){{
 function exPeriod(){const v=$('exRange').value,t=new Date();if(v==='c')return [$('exA').value,$('exB').value];const a=new Date(t);a.setMonth(a.getMonth()-(+v));return [ymd(a),ymd(t)]}
 function exBuild(){
   const [A,B]=exPeriod();if(!isDate(A)||!isDate(B)||A>B)return null;
-  const who=$('exWho').value==='all'?S.athletes:S.athletes.filter(a=>a.id===S.cur);
+  const pick=$('exWho').value==='all'?S.athletes:S.athletes.filter(a=>a.id===S.cur),who=pick.filter(a=>BMSConsent.aiOk(a.id)),nOut=pick.length-who.length;
   const inR=d=>d&&d>=A&&d<=B,L=[];
   L.push('# BMS 코칭 기록 ('+A+' ~ '+B+')','','## 분석 요청',$('exQ').value.trim(),'','표기: 계획 = 트레이너가 넣은 훈련 계획(아직 안 한 것), 운동 = 실제 한 운동, 케어 = 세트 없는 관리·재활 기록.','');
   let nW=0,nD=0;
@@ -1311,15 +1323,15 @@ function exBuild(){
     if(md.length){L.push('## 스텍·보충제');for(const m of md)L.push('- '+m.name+(m.dose?' '+m.dose:'')+(m.route?' ('+m.route+')':'')+' · '+patText(m)+' · '+(m.start||'')+' ~ '+(m.end||'')+(m.memo?' · '+m.memo:''));L.push('')}
     const D=S.diet[a.id];if(D&&Array.isArray(D.menu)&&D.menu.length){L.push('## 식단 (현재 제공 식단)');for(const x of D.menu)L.push('- '+x);L.push('')}
   }
-  return {text:L.join('\n'),A,B,nW,nD,name:who.length===1?who[0].name:'전체회원'};
+  return {text:L.join('\n'),A,B,nW,nD,nOut,empty:!who.length,name:who.length===1?who[0].name:'전체회원'};
 }
-function exInfo(){const r=exBuild();$('exCustom').hidden=$('exRange').value!=='c';$('exInfo').textContent=r?`${r.A} ~ ${r.B} · 운동 ${r.nW}건 · 매일 기록 ${r.nD}일 포함`:'기간을 정해 주세요.'}
+function exInfo(){const r=exBuild();$('exCustom').hidden=$('exRange').value!=='c';$('exInfo').textContent=r?`${r.A} ~ ${r.B} · 운동 ${r.nW}건 · 매일 기록 ${r.nD}일 포함`+(r.nOut?` · AI 분석에 동의하지 않은 회원 ${r.nOut}명은 뺐어요`:''):'기간을 정해 주세요.'}
 $('exBtn').onclick=()=>{if(!S.athletes.length)return toast('먼저 회원을 추가해 주세요.');const t=new Date(),a=new Date(t);a.setMonth(a.getMonth()-1);if(!$('exA').value){$('exA').value=ymd(a);$('exB').value=ymd(t)}exInfo();$('exDlg').showModal()};
 ['exWho','exRange','exA','exB'].forEach(id=>$(id).addEventListener('change',exInfo));
 $('exX').onclick=()=>$('exDlg').close();
-$('exGo').onclick=()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');
+$('exGo').onclick=()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');if(r.empty)return toast('AI 분석에 동의한 회원이 없어요.');
   const url=URL.createObjectURL(new Blob([r.text],{type:'text/markdown;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`BMS_coaching_${r.A}_${r.B}.md`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('파일을 저장했어요. Claude 채팅에 올리고 "분석해줘"라고 하세요.')};
-$('exCopy').onclick=async()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');try{await navigator.clipboard.writeText(r.text);toast('복사했어요. Claude 채팅에 붙여넣으세요.')}catch(e){toast('복사가 막혀 있어요. 파일로 저장을 눌러 주세요.')}};
+$('exCopy').onclick=async()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');if(r.empty)return toast('AI 분석에 동의한 회원이 없어요.');try{await navigator.clipboard.writeText(r.text);toast('복사했어요. Claude 채팅에 붙여넣으세요.')}catch(e){toast('복사가 막혀 있어요. 파일로 저장을 눌러 주세요.')}};
 
 /* ---------- KakaoTalk message ---------- */
 let ktCtl=null;
@@ -1817,6 +1829,8 @@ function photoErr(e){
   return '사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
+BMSConsentInit({S,$,toast});
+
 /* ---------- 역할 결정: 소유자 = 트레이너, 그 외 = 회원 ---------- */
 function setMode(m,preview){
   MODE=m;M.preview=!!preview;document.body.classList.toggle('mode-t',m==='t');
@@ -1861,14 +1875,16 @@ function renderMember(full){
   if(M.ath&&M.ath[0]==='?'&&S.athletes.length){const c=M.ath.slice(1),a=S.athletes.find(x=>normCode(x.code)===c);M.ath=a?a.id:null}
   const a=mAth();
   if(a)S.cur=a.id;
-  ['mLogin','mToday','mWeek','mFb','mCal'].forEach(x=>$(x).hidden=true);$('mTabs').hidden=!a;
+  ['mLogin','mConsent','mToday','mWeek','mFb','mCal'].forEach(x=>$(x).hidden=true);$('mTabs').hidden=!a;
   if(!a){
     $('mHi').textContent='BMS';$('mSub').textContent=loading?'불러오는 중…':'Be More Solid · 회원 전용 기록장';
-    if(!loading||!M.ath){$('mLogin').hidden=false}
+    if(!loading||!M.ath){$('mLogin').hidden=false}$('mPolicy').hidden=!BMS_CONSENT.live();
     renderMWarn();return;
   }
-  $('mHi').textContent=a.name+'님';
+  $('mHi').textContent=a.name+'님';const cOn=BMS_CONSENT.live()&&!M.preview;
   $('mSub').innerHTML=(M.preview?'':'<span>내 기록만 보입니다</span><button type="button" id="mOut">코드 바꾸기</button>');
+  if(window.BMSConsent&&BMSConsent.gate(a)){$('mWarn').hidden=true;return}
+  if(cOn&&BMSConsent.state.st==='ready')$('mSub').insertAdjacentHTML('beforeend','<button type="button" id="mPriv">내 동의</button>');
   document.querySelectorAll('#mTabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mt===M.tab));
   const fbNew=Object.values(S.chk).some(c=>c&&c.ath===a.id&&c.fb&&!(c.seen>=c.fbAt));
   const fbBtn=document.querySelector('#mTabs [data-mt=fb]');fbBtn.innerHTML='코치 피드백'+(fbNew?'<span class="dot" aria-label="새 피드백"></span>':'');
