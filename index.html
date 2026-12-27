@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BMS">
+<script src="achievements.js"></script>
 <script src="lib/supabase.js"></script>
 <script src="config.js"></script>
 <script src="omt-cloud.js"></script>
@@ -370,6 +371,7 @@ body.mode-t #mem{display:none!important}
 .codebox{display:flex;gap:6px;align-items:center}.codebox input{flex:1;text-transform:uppercase;letter-spacing:.1em;font-weight:800}
 .tabs a.tm{border-style:dashed}
 </style>
+<link rel="stylesheet" href="achievements.css">
 </head>
 <body>
 <header><div class="wrap">
@@ -555,7 +557,7 @@ body.mode-t #mem{display:none!important}
   <div class="mtop">
     <h1 id="mHi">BMS</h1>
     <div class="msub" id="mSub">불러오는 중…</div>
-    <nav class="mtabs" id="mTabs" hidden><button type="button" data-mt="today" aria-pressed="true">오늘</button><button type="button" data-mt="cal" aria-pressed="false">일정</button><button type="button" data-mt="week" aria-pressed="false">체크인</button><button type="button" data-mt="fb" aria-pressed="false">코치 피드백</button></nav>
+    <nav class="mtabs" id="mTabs" hidden><button type="button" data-mt="today" aria-pressed="true">오늘</button><button type="button" data-mt="cal" aria-pressed="false">일정</button><button type="button" data-mt="week" aria-pressed="false">체크인</button><button type="button" data-mt="fb" aria-pressed="false">코치 피드백</button><button type="button" data-mt="ach" aria-pressed="false">업적</button></nav>
     <button type="button" id="mInst2" class="minst" hidden>홈 화면에 앱 설치하기</button>
   </div>
   <div id="mWarn" class="mbody" hidden></div>
@@ -630,6 +632,7 @@ body.mode-t #mem{display:none!important}
         <p class="mempty" style="margin:0;font-size:13px">달을 누르면 위 일정에서 그 달을 크게 볼 수 있어요.</p>
       </div></div>
   </div>
+  <div id="mAch" class="mbody" hidden></div>
   <div id="mFb" class="mbody" hidden>
     <div class="mcard"><h2 class="pk">코치 피드백</h2><div class="in"><div class="mhist" id="mFbList"></div></div></div>
   </div>
@@ -875,7 +878,7 @@ function patText(m){
 /* ---------- render ---------- */
 function renderAth(){
   $('ath').innerHTML=(S.athletes.length?`<select class="athsel" id="athSel" aria-label="선수 선택">${S.athletes.map(a=>`<option value="${esc(a.id)}" ${a.id===S.cur?'selected':''}>${esc(a.name)}</option>`).join('')}</select>`:'')
-   +(S.cur?`<button class="chip add" id="editAth">선수 정보 수정</button><button class="chip add rmath" id="delAth">선수 삭제</button>`:'')
+   +(S.cur?`<button class="chip add" id="editAth">선수 정보 수정</button><button class="chip add rmath" id="delAth">선수 삭제</button>`+BMSAch.chip():'')
    +`<button class="chip add" id="addAth">+ 선수 추가</button>`;
 }
 function range(){
@@ -1043,6 +1046,7 @@ $('athForm').addEventListener('submit',e=>{e.preventDefault();const name=$('aNam
   let code=normCode($('aCode').value);if(!code||S.athletes.some(x=>x.id!==id&&normCode(x.code)===code)){if(code)toast('다른 회원이 쓰는 코드라 새 코드로 바꿨어요.');code=newCode()}
   const obj={name,memo:$('aMemo').value.trim(),code,created:editAth?.created||Date.now()};
   if(mode==='db'){const i=S.athletes.findIndex(x=>x.id===id);if(i>=0)S.athletes[i]={...obj,id};else S.athletes.push({...obj,id})}
+  if(editAth?.contests){obj.contests=editAth.contests;const x=S.athletes.find(x=>x.id===id);if(x)x.contests=obj.contests}
   S.cur=id;saveUI();put('athletes',id,obj);$('athDlg').close();render()});
 $('aDel').onclick=()=>{
   if(!editAth)return;
@@ -1857,6 +1861,7 @@ function mMenu(){const D=S.diet[M.ath]||{};const wid=sunday(parse(M.ds));const w
 function mPlans(ds){return Object.entries(S.wo).filter(([,w])=>w&&w.ath===M.ath&&w.date===ds).sort((a,b)=>(a[1].created||0)-(b[1].created||0))}
 function renderMember(full){
   if(MODE!=='m')return;
+  $('mAch').hidden=true;
   const loading=!S._loaded&&(mode==='db'||!!(window.OMT&&OMT.ready));
   if(M.ath&&M.ath[0]==='?'&&S.athletes.length){const c=M.ath.slice(1),a=S.athletes.find(x=>normCode(x.code)===c);M.ath=a?a.id:null}
   const a=mAth();
@@ -1876,7 +1881,9 @@ function renderMember(full){
   if(M.tab==='today'){$('mToday').hidden=false;renderMToday(full)}
   else if(M.tab==='week'){$('mWeek').hidden=false;renderMWeek(full)}
   else if(M.tab==='cal'){$('mCal').hidden=false;renderMCal()}
+  else if(M.tab==='ach')$('mAch').hidden=false;
   else {$('mFb').hidden=false;renderMFb()}
+  BMSAch.check(a,M.tab);
 }
 document.addEventListener('click',e=>{if(e.target.id==='mOut'){try{localStorage.removeItem('omt-mcode')}catch(err){}M.ath=null;M.tab='today';renderMember(true)}});
 $('mGo').onclick=()=>{
@@ -1887,7 +1894,7 @@ $('mGo').onclick=()=>{
   try{localStorage.setItem('omt-mcode',c)}catch(e){}M.ath=a.id;M.tab='today';M.ds=ymd(new Date());$('mLoginMsg').textContent='';renderMember(true);
 };
 $('mCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('mGo').click()}});
-$('mTabs').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;M.tab=b.dataset.mt;if(M.tab==='fb')markSeen();renderMember(true);scrollTo(0,0)});
+$('mTabs').addEventListener('click',e=>{const b=e.target.closest('[data-mt]');if(!b)return;if(M.tab==='ach'&&b.dataset.mt!=='ach')BMSAch.leave();M.tab=b.dataset.mt;if(M.tab==='fb')markSeen();renderMember(true);scrollTo(0,0)});
 function markSeen(){if(M.preview)return;for(const [id,c] of Object.entries(S.chk))if(c&&c.ath===M.ath&&c.fb&&!(c.seen>=c.fbAt)){const o={...c,seen:Date.now()};S.chk[id]=o;docSave('checkins',id,o)}}
 
 /* 오늘 */
@@ -1949,6 +1956,10 @@ const mPhUp=k=>async e=>{
 $('mMealIn').addEventListener('change',mPhUp('photos'));$('mBodyIn').addEventListener('change',mPhUp('bphotos'));
 const mStep=n=>{const d=parse(M.ds);d.setDate(d.getDate()+n);M.ds=ymd(d);renderMToday(true)};
 $('mdPrev').onclick=()=>mStep(-1);$('mdNext').onclick=()=>mStep(1);$('mdToday').onclick=()=>{M.ds=ymd(new Date());renderMToday(true)};
+
+/* 업적 (achievements.js) */
+BMSAch.init({S,$,put,preview:()=>M.preview,ready:()=>mode==='db'&&['workouts','daily','checkins'].every(c=>S._got&&S._got[c]),
+  open(){M.tab='ach';renderMember(true);scrollTo(0,0)}});
 
 /* 일정 (1달 · 1년) */
 const MC={v:'m',a:null,w:null,y:null};
@@ -2183,7 +2194,7 @@ render();saveInfo();setStatus('불러오는 중…');
 (async()=>{
   try{db=await claude.use('db')}catch(e){db=null}
   if(!db){setStatus('서버에 연결하지 못했습니다.');return}
-  mode='db';saveInfo();S.chk={};S.athletes=[];S.meds=[];S.logs={};S.weeks={};S.coach={};S.diet={};S.wo={};S.notes={};S.daily={};render();setStatus('불러오는 중…');
+  mode='db';S._got={};saveInfo();S.chk={};S.athletes=[];S.meds=[];S.logs={};S.weeks={};S.coach={};S.diet={};S.wo={};S.notes={};S.daily={};render();setStatus('불러오는 중…');
   let timer=setTimeout(()=>setStatus('저장된 데이터에 아직 연결하지 못했습니다. 잠시 후 다시 확인하세요.'),10000);
   const fresh=s=>{if(!s.metadata.fromCache){S._loaded=true;clearTimeout(timer);setStatus('클라우드에 자동 저장됩니다. 다른 기기에서 열어도 같은 기록이 보입니다.')}};
   const fail=e=>{clearTimeout(timer);setStatus('데이터 연결 오류: '+(e&&e.code||''))};
@@ -2194,9 +2205,9 @@ render();saveInfo();setStatus('불러오는 중…');
   db.collection('weeks').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.weeks=o;render()},fail);
   db.collection('diet').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.diet=o;bindDiet()},fail);
   db.collection('notes').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.notes=o;render()},fail);
-  db.collection('workouts').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.wo=o;render();renderWo()},fail);
-  db.collection('daily').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.daily=o;renderWeek();renderMember();renderChk()},fail);
-  db.collection('checkins').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.chk=o;renderMember();renderChk()},fail);
+  db.collection('workouts').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.wo=o;S._got.workouts=1;render();renderWo()},fail);
+  db.collection('daily').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.daily=o;S._got.daily=1;renderWeek();renderMember();renderChk()},fail);
+  db.collection('checkins').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.chk=o;S._got.checkins=1;renderMember();renderChk()},fail);
   db.collection('logs').onSnapshot(s=>{const o={};s.docs.forEach(d=>o[d.id]=d.data());S.logs=o;render()},fail);
 })();
 }
