@@ -1323,7 +1323,7 @@ ${t||'(없음, 사진만)'}`,{modelTier:'default',...(imgs.length?{images:imgs}:
     nf('smm','골격근량','kg');nf('fm','체지방량','kg');nf('bmr','인바디 기초대사량','kcal');nf('vfl','내장지방 레벨','');if(ib.date)ex.push('측정일 '+String(ib.date).slice(0,20));
     $('ibMsg').textContent=(ch.length?`${ch.join(', ')}을(를) 채웠습니다.`:'바꿀 항목을 찾지 못했습니다.')+(ex.length?` 참고: ${ex.join(' · ')}.`:'')+(res&&res.note?' '+String(res.note).slice(0,200):'');
     if(ch.length){ibImgs=[];$('ibF').value='';ibShow()}
-   }catch(e){$('ibMsg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'읽지 못했습니다. 사진이 선명한지 확인하고 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
+   }catch(e){$('ibMsg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='no_consent'?'이 회원은 AI 분석에 동의하지 않아서 쓸 수 없습니다.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'읽지 못했습니다. 사진이 선명한지 확인하고 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
    finally{$('ibGo').disabled=false}});
  }
  // ---- 2페이지: 인바디 사진 붙여넣기 → 바로 기록 ----
@@ -1339,7 +1339,7 @@ ${t||'(없음, 사진만)'}`,{modelTier:'default',...(imgs.length?{images:imgs}:
 응답은 JSON 하나만: {"records":[{"d":"","wt":0}],"note":"읽기 어려웠던 부분(없으면 빈 문자열)"}`,{modelTier:'default',images:imgs});
      const R=Array.isArray(res&&res.records)?res.records:[];let n=0;const ds=[];for(const r of R){if(r&&addIb({...r,d:r.d||today()})){n++;ds.push(normDate(r.d))}}
      renderIb();$('p2Msg').textContent=n?`${n}개 기록을 넣었습니다(${ds.join(', ')}). 표에서 숫자를 한번 확인해 주세요.`+(res&&res.note?' '+String(res.note).slice(0,150):''):'사진에서 인바디 수치를 찾지 못했습니다. 더 선명한 사진으로 다시 해 주세요.';if(n)toast(`${mKey()} 인바디 기록 ${n}개를 넣었습니다`)}
-    catch(e){$('p2Msg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'사진을 읽지 못했습니다. 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
+    catch(e){$('p2Msg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='no_consent'?'이 회원은 AI 분석에 동의하지 않아서 쓸 수 없습니다.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'사진을 읽지 못했습니다. 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
     finally{busy=false;$('p2F').value='';$('p2Pz').value=''}};
    $('p2F').addEventListener('change',async e=>go(await window.dietToImgs([...e.target.files])));
    window.__p2Add=fs=>go(fs);
@@ -1459,7 +1459,7 @@ ${ok.map(f=>`${f.n}|${f.k}|${f.p}|${f.cb}|${f.f}`).join('\n')}`;
    if(!n){if(nMsg||prof.length||sMsg){aiPrev=before;$('aiUndo').hidden=false;render();$('aiMsg').textContent=nMsg+profMsg+(sMsg&&!prof.length&&!nMsg?'식단 메뉴는 그대로 두었습니다.':'메뉴는 자동 추천으로 채웠습니다.');return}$('aiMsg').textContent='바꿀 수 있는 끼니를 찾지 못했습니다. 요청을 조금 더 구체적으로 적어 주세요.';return}
    aiPrev=before;$('aiUndo').hidden=false;render();
    $('aiMsg').textContent=nMsg+profMsg+`${n}개 끼니를 바꿨습니다.`+(res.note?' '+String(res.note):'')+(skip.length?` (목록에 없어 뺀 음식: ${skip.join(', ')})`:'')+(addedF.size?` · 지방이 모자라 ${[...addedF].join(', ')}을(를) 자동으로 넣었습니다`:'');
-  }catch(e){if(nMsg){$('aiUndo').hidden=false;render()}$('aiMsg').textContent=(nMsg?nMsg+'다만 메뉴 고르기는 실패했습니다: ':'')+(e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 이 기능을 쓸 수 없습니다.':'AI 응답을 처리하지 못했습니다. 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':''))}
+  }catch(e){if(nMsg){$('aiUndo').hidden=false;render()}$('aiMsg').textContent=(nMsg?nMsg+'다만 메뉴 고르기는 실패했습니다: ':'')+(e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='no_consent'?'이 회원은 AI 분석에 동의하지 않아서 쓸 수 없습니다.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 이 기능을 쓸 수 없습니다.':'AI 응답을 처리하지 못했습니다. 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':''))}
   finally{$('aiGo').disabled=false}});
 }
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
