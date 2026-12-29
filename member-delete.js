@@ -12,7 +12,7 @@ window.MemberDeleteInit=function({S,$,saveUI}){
       <p style="margin:0">이 회원의 모든 기록과 사진을 서버에서 지워요. <b>되돌릴 수 없어요.</b></p>
       <p class="note">${L.length?L.map(x=>x[0]+' '+x[1]+'건').join(' · ')+' · ':''}<span id="mdPh">사진 세는 중…</span></p>
       <p class="note">식단, 회원 코드, 동의 기록, 회원 휴대폰 연결도 함께 없어져요. 따로 저장해 둔 백업 파일이나 인스타그램에 올린 사진은 직접 지워 주세요.</p>
-      <label>지우려면 회원 이름 <b>${esc(name)}</b>을(를) 그대로 적어 주세요<input type="text" id="mdName" autocomplete="off" spellcheck="false"></label>
+      <label><span>지우려면 회원 이름을 그대로 적어 주세요: <b>${esc(name)}</b></span><input type="text" id="mdName" autocomplete="off" spellcheck="false"></label>
       <p class="cerr" id="mdMsg" role="alert"></p>
       <div class="acts"><button type="button" class="btn" id="mdX">취소</button><button type="button" class="btn del" id="mdGo" disabled>전부 삭제</button></div></form>`;
     $('mdX').onclick=()=>d.close();

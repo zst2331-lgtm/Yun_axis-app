@@ -1,4 +1,4 @@
-/* 개인정보 동의 화면, 내 동의 창, 처리방침 */
+/* 개인정보 동의 화면, 내 동의 창, 처리방침, 회원 삭제 창 */
 .cdl{margin:0;display:grid;gap:8px}
 .cdl div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px}
 .cdl dt{font-size:14px;color:var(--mute);font-weight:700}
@@ -14,3 +14,4 @@
 .cwait{border-top:1px solid #04140d55;margin-top:10px;padding-top:8px;font-size:14px;font-weight:600}
 .cpol section{margin-top:28px}.cpol h2{font-size:19px;margin:0 0 10px}.cpol h2 small{color:var(--emd);font-size:14px}
 .cpol p{margin:0 0 10px}.cpol ul{margin:0 0 10px;padding-left:20px}.cpol li{margin-bottom:6px}
+#mdDlg{word-break:keep-all}#mdDlg button:disabled{opacity:.4;cursor:default}
