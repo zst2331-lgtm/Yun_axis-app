@@ -1,12 +1,12 @@
 /* 개인정보 동의 문구와 처리방침. 문구를 고치면 version을 올리세요. 그러면 회원에게 동의를 다시 받습니다. */
 (function(){
   const CFG={
-    on:false,                 // true로 바꾸면 회원에게 동의 화면이 뜹니다 (rep, contact가 비어 있으면 켜지지 않음)
+    on:true,                  // true로 바꾸면 회원에게 동의 화면이 뜹니다 (rep, contact가 비어 있으면 켜지지 않음)
     version:'1.0',
-    date:'2026-12-26',        // 시행일
+    date:'2026-12-29',        // 시행일
     biz:'Yun_axis',
-    rep:'',                   // 대표자(개인정보 보호책임자) 이름
-    contact:'',               // 문의 전화나 이메일
+    rep:'윤철홍',                   // 대표자(개인정보 보호책임자) 이름
+    contact:'010-2655-2331',               // 문의 전화나 이메일
     keep:'코칭이 끝난 뒤 6개월' // 보관 기간
   };
   const live=()=>!!(CFG.on&&CFG.rep&&CFG.contact);
