@@ -109,6 +109,33 @@
     return {id:path,url:'',sizeBytes:blob.size,contentType:blob.type};
   }};
 
+  /* ---------- 회원 전체 삭제 (트레이너 전용) ---------- */
+  async function photoPaths(ath){
+    const out=[];
+    for(;;){const {data,error}=await sb.storage.from('photos').list(ath,{limit:1000,offset:out.length});if(error)throw {code:'photos',message:error.message};
+      out.push(...(data||[]).map(f=>ath+'/'+f.name));if(!data||data.length<1000)return out}
+  }
+  async function wipePhotos(ath){
+    const all=await photoPaths(ath);
+    for(let i=0;i<all.length;i+=100){const {error}=await sb.storage.from('photos').remove(all.slice(i,i+100));if(error)throw {code:'photos',message:error.message}}
+    if(all.length&&(await photoPaths(ath)).length)throw {code:'photos',message:'left'};
+    return all.length;
+  }
+  OMT.countPhotos=async ath=>(await photoPaths(ath)).length;
+  // 사진을 먼저 지웁니다. 중간에 실패해도 회원이 목록에 남아 다시 시도할 수 있습니다.
+  OMT.deleteMember=async ath=>{
+    if(role!=='trainer'||!ath)throw {code:'not_trainer'};
+    let photos=await wipePhotos(ath),full=true;
+    const {error}=await sb.rpc('delete_member',{p_ath:ath});
+    if(error){
+      if(!/PGRST202|42883/.test(error.code||''))throw {code:'docs',message:error.message};
+      full=false; // consent.sql을 아직 실행하지 않음: 기록만 지우고 기기 연결은 남음
+      const r=await sb.from('docs').delete().eq('ath',ath);if(r.error)throw {code:'docs',message:r.error.message};
+    }
+    photos+=await wipePhotos(ath); // 지우는 사이에 올라온 사진
+    return {photos,full};
+  };
+
   /* ---------- AI (트레이너 전용, Supabase 함수 bms-ai → Claude) ---------- */
   const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
   function jsonFix(t){

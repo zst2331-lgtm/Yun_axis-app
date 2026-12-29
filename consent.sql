@@ -1,6 +1,6 @@
 -- 개인정보 동의 기록 저장 (setup.sql을 실행한 뒤 한 번 실행)
 -- Supabase 왼쪽 메뉴 SQL Editor → New query 에 전부 붙여넣고 Run 을 누르세요. (여러 번 실행해도 안전합니다)
--- 회원 기록과 기존 설정은 바꾸지 않습니다.
+-- 회원 기록과 기존 설정은 바꾸지 않습니다. (맨 아래는 앱에서 회원을 삭제할 때 쓰는 함수를 만드는 것이고, 실행해도 아무것도 지우지 않습니다)
 
 -- 동의 기록: 고치거나 지우지 않고 한 줄씩 쌓습니다. 회원별 마지막 줄이 현재 상태입니다.
 create table if not exists public.consents (
@@ -54,3 +54,19 @@ begin
 end $$;
 revoke execute on function public.save_consent(text,text,jsonb,boolean,text) from public, anon;
 grant execute on function public.save_consent(text,text,jsonb,boolean,text) to authenticated;
+
+-- 회원 전체 삭제: 트레이너가 앱의 '회원 삭제' 창에서 확인했을 때만 실행됩니다. (사진 파일은 앱이 따로 지웁니다)
+create or replace function public.delete_member(p_ath text) returns integer
+language plpgsql security definer set search_path = public as
+$$ declare n integer;
+begin
+  if not public.is_trainer() then raise exception 'not_trainer'; end if;
+  if coalesce(p_ath,'') = '' then raise exception 'bad_input'; end if;
+  delete from public.member_links where ath = p_ath;  -- 회원 휴대폰 연결부터 끊음
+  delete from public.docs where ath = p_ath;
+  get diagnostics n = row_count;
+  delete from public.consents where ath = p_ath;
+  return n;
+end $$;
+revoke execute on function public.delete_member(text) from public, anon;
+grant execute on function public.delete_member(text) to authenticated;

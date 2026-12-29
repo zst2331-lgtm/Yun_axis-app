@@ -15,6 +15,7 @@
 <script src="omt-cloud.js"></script>
 <script src="consent-text.js"></script>
 <script src="consent.js"></script>
+<script src="member-delete.js"></script>
 <link rel="stylesheet" href="consent.css">
 <title>BMS · Be More Solid</title>
 <meta name="claude:search" content="선수별 투약·보충제 스케줄을 월간/주간 캘린더로 관리하고, 3페이지에서 체성분·운동량·질환에 맞춘 하루 칼로리와 식단 시간표를 만들며, 4페이지에서 운동 앱 기록을 붙여넣어 종목·세트·볼륨을 저장하며, 2페이지에서 인바디 기록지 형식으로 주차별 체성분·피드백·훈련을 기록하는 코칭 도구입니다. 약물명, 용량, 복용 시간, 주기(매일, 격일, 요일별, 사이클 on/off)를 직접 입력하고 날짜별로 복용 완료를 체크합니다. 흰 바탕에 에메랄드와 연분홍 블록으로 된 약 상자 라벨 같은 디자인의 복약 플래너입니다. 회원은 코드를 넣어 휴대폰에서 오늘 할 일 체크, 체중·식단 기록, 주간 체크인과 체형 사진 제출을 하고 코치 피드백을 받는 온라인 코칭 버전입니다.">
@@ -641,6 +642,7 @@ body.mode-t #mem{display:none!important}
   </div>
 </div>
 <dialog id="csDlg"></dialog>
+<dialog id="mdDlg"></dialog>
 <dialog id="tLogin"><form method="dialog" onsubmit="return false">
   <h3>트레이너 로그인</h3>
   <label>이메일<input type="email" id="tlEmail" autocomplete="username"></label>
@@ -964,20 +966,9 @@ $('ath').addEventListener('click',e=>{
   if(b.dataset.a){S.cur=b.dataset.a;saveUI();render()}
   else if(b.id==='addAth')openAth(null);
   else if(b.id==='editAth')openAth(S.athletes.find(a=>a.id===S.cur));
-  else if(b.id==='delAth')removeAth(S.cur,b);
+  else if(b.id==='delAth')MemberDelete.open(S.cur);
 });
 $('ath').addEventListener('change',e=>{if(e.target.id==='athSel'){S.cur=e.target.value;S.pick=null;saveUI();render()}});
-let athSure=null,athSureT;
-function removeAth(id,b){
-  const a=S.athletes.find(x=>x.id===id);if(!a)return;
-  const n=S.meds.filter(m=>m.ath===id).length;
-  if(athSure!==id){athSure=id;b.textContent='한 번 더 눌러 '+a.name+' 삭제'+(n?' (약물 '+n+'개 포함)':'');clearTimeout(athSureT);athSureT=setTimeout(()=>{athSure=null;renderAth()},4000);return}
-  athSure=null;clearTimeout(athSureT);
-  const mids=S.meds.filter(m=>m.ath===id).map(m=>m.id);
-  if(mode==='db'){S.meds=S.meds.filter(m=>m.ath!==id);S.athletes=S.athletes.filter(x=>x.id!==id)}
-  mids.forEach(mid=>del('meds',mid));
-  dropDiet(id);dropWo(id);dropNotes(id);dropDaily(id);del('athletes',id);S.cur=null;saveUI();render();toast(esc(a.name)+' 선수를 삭제했습니다.');
-}
 const step=n=>{const a=S.anchor;S.anchor=S.view==='month'?new Date(a.getFullYear(),a.getMonth()+n,1):new Date(a.getFullYear(),a.getMonth(),a.getDate()+7*n);render()};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('todayBtn').onclick=()=>{S.anchor=new Date();S.sel=ymd(new Date());render()};
@@ -1056,12 +1047,7 @@ $('athForm').addEventListener('submit',e=>{e.preventDefault();const name=$('aNam
   if($('aKid').checked)obj.guardian=editAth?.guardian||{at:Date.now()};
   if(mode==='db'){const i=S.athletes.findIndex(x=>x.id===id);if(i>=0)S.athletes[i]={...obj,id};else S.athletes.push({...obj,id})}
   S.cur=id;saveUI();put('athletes',id,obj);$('athDlg').close();render()});
-$('aDel').onclick=()=>{
-  if(!editAth)return;
-  if($('aDel').dataset.sure!=='1'){$('aDel').dataset.sure='1';$('aDel').textContent='한 번 더 눌러 삭제';return}
-  const id=editAth.id;$('aDel').dataset.sure='';$('aDel').textContent='선수 삭제';
-  S.meds.filter(m=>m.ath===id).forEach(m=>del('meds',m.id));dropDiet(id);dropWo(id);dropNotes(id);dropDaily(id);del('athletes',id);$('athDlg').close();
-};
+$('aDel').onclick=()=>{if(!editAth)return;const id=editAth.id;$('athDlg').close();MemberDelete.open(id)};
 
 /* med dialog */
 function timeRow(v){return `<span><input type="time" value="${esc(v)}"><button type="button" class="btn sm" data-rm aria-label="시간 삭제">✕</button></span>`}
@@ -1116,10 +1102,8 @@ function kindMode(m){document.querySelector('#kindDlg .kinds').hidden=m;$('kHint
 function openMemo(){const n=S.notes[noteId()];const d=parse(S.sel);$('kindT').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+') 메모';$('kMemoT').value=n?n.text:'';$('kMemoDel').hidden=!n;kindMode(true);setTimeout(()=>$('kMemoT').focus(),20)}
 async function notePut(id,obj){S.notes[id]=obj;if(mode==='db'){try{await db.doc('notes/'+id).set(obj)}catch(e){toast('메모를 저장하지 못했습니다')}}else saveLocal();render()}
 async function noteDel(id){delete S.notes[id];if(mode==='db'){try{await db.doc('notes/'+id).delete()}catch(e){}}else saveLocal();render()}
-function dropNotes(ath){for(const [id,n] of Object.entries(S.notes))if(n&&n.ath===ath)noteDel(id)}
 async function dailyPut(id,obj){S.daily[id]=obj;if(mode==='db'){try{await db.doc('daily/'+id).set(obj)}catch(e){toast('저장하지 못했습니다')}}else saveLocal()}
 async function dailyDel(id){delete S.daily[id];if(mode==='db'){try{await db.doc('daily/'+id).delete()}catch(e){}}else saveLocal()}
-function dropDaily(ath){for(const [id,n] of Object.entries(S.daily||{}))if(n&&n.ath===ath)dailyDel(id)}
 $('kMemoBack').onclick=()=>{const d=parse(S.sel);$('kindT').textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+') 어떤 일정을 추가할까요?';kindMode(false)};
 $('kMemoSave').onclick=async()=>{const t=$('kMemoT').value.trim(),id=noteId();if(!t){if(S.notes[id])await noteDel(id);$('kindDlg').close();return}const old=S.notes[id];await notePut(id,{ath:S.cur,date:S.sel,text:t.slice(0,5000),created:old&&old.created||Date.now(),updated:Date.now()});$('kindDlg').close();toast('메모를 저장했습니다.')};
 $('kMemoDel').onclick=async()=>{const b=$('kMemoDel');if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='한 번 더 눌러 삭제';setTimeout(()=>{b.dataset.sure='';b.textContent='메모 삭제'},3000);return}b.dataset.sure='';b.textContent='메모 삭제';await noteDel(noteId());$('kindDlg').close();toast('메모를 삭제했습니다.')};
@@ -1531,7 +1515,6 @@ const nf=n=>Math.round(n).toLocaleString('ko-KR');
 const exVolTxt=(x,db2)=>'볼륨 '+nf(exVol(x,db2))+'kg'+(db2&&isDB(x.name)?' (양손 ×2)':'');
 async function woPut(id,obj){S.wo[id]=obj;if(mode==='db'){try{await db.doc('workouts/'+id).set(obj)}catch(e){toast('저장하지 못했습니다: '+(e&&e.code||'오류'))}}else saveLocal();render();renderWo()}
 async function woDel(id){delete S.wo[id];if(mode==='db'){try{await db.doc('workouts/'+id).delete()}catch(e){}}else saveLocal();render();renderWo()}
-function dropWo(ath){for(const [id,w] of Object.entries(S.wo))if(w&&w.ath===ath)woDel(id)}
 function woParse(t){
   const L=String(t||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
   const o={date:'',min:'',kcal:'',vol:'',memo:'',db2:true,ex:[]};let cur=null;const add=s=>{if(!cur){cur={name:'운동',sets:[]};o.ex.push(cur)}cur.sets.push(s)};
@@ -1644,7 +1627,6 @@ window.dietSave=(id,patch)=>{if(!S.athletes.some(a=>a.id===id))return;const obj=
 window.dietAthletes=()=>S.athletes.map(a=>({id:a.id,name:a.name}));
 window.dietCopy=to=>{const from=dietBound;if(!from||!S.athletes.some(a=>a.id===to))return false;const rec=S.diet[from];if(!rec)return false;
   const obj=JSON.parse(JSON.stringify({...rec,ath:to,updated:Date.now()}));S.diet[to]=obj;clearTimeout(dietT[to]);if(mode==='db')put('diet',to,obj);else saveLocal();return true};
-function dropDiet(id){clearTimeout(dietT[id]);if(!S.diet[id])return;delete S.diet[id];if(mode==='db')db.doc('diet/'+id).delete().catch(()=>{});else saveLocal()}
 $('dietFrame').addEventListener('load',()=>bindDiet(true));
 function sizeDiet(){const f=$('dietFrame');if($('pg3').hidden)return;const h=document.querySelector('header');f.style.height=Math.max(360,innerHeight-(h?h.offsetHeight:0))+'px'}
 addEventListener('resize',sizeDiet);window.addEventListener('hashchange',()=>setTimeout(sizeDiet,0));setTimeout(sizeDiet,0);
@@ -1830,6 +1812,7 @@ function photoErr(e){
 }
 
 BMSConsentInit({S,$,toast});
+MemberDeleteInit({S,$,saveUI});
 
 /* ---------- 역할 결정: 소유자 = 트레이너, 그 외 = 회원 ---------- */
 function setMode(m,preview){
