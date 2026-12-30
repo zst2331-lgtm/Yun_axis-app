@@ -57,6 +57,13 @@ main{max-width:1440px;margin:0 auto;padding:16px;display:grid;grid-template-colu
 .cell.out{opacity:.4}
 .cell.sel{background:var(--pink);color:var(--pinkink)}
 .cell .d{font-weight:800;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.band{display:block;margin:0 -10px 0 -8px;padding:1px 8px;background:var(--c);color:#1a1a1a;font-size:12px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px;opacity:.92}
+.band.s{border-top-left-radius:9px;border-bottom-left-radius:9px;margin-left:-2px}.band.e{border-top-right-radius:9px;border-bottom-right-radius:9px;margin-right:-2px}
+.phc{display:flex;gap:8px;flex-wrap:wrap}.phc button{width:40px;height:32px;border-radius:8px;border:2px solid var(--line);background:var(--c);padding:0}.phc button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+#phList .sw{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none;margin-top:3px}
+.mcd .band{margin:0 -3px;padding:0 3px;font-size:9px;min-height:12px;line-height:12px}.mcd .band.s{margin-left:0}.mcd .band.e{margin-right:0}
+.mwd .bandw{grid-column:1/-1;background:var(--c);color:#1a1a1a;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:800}
+@media(max-width:600px){.band{margin:0 -4px 0 -2px;padding:0 2px;font-size:9px;min-height:12px;line-height:12px}.band.s{margin-left:0}.band.e{margin-right:-2px}}
 .cell.today .d span:first-child{background:var(--em);color:#04140d;border-radius:6px;padding:0 6px}
 .pill{display:flex;justify-content:space-between;gap:4px;font-size:14px;line-height:1.35;padding:3px 6px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:4px solid var(--c);background:var(--soft)}
 .pill,.dose{cursor:grab}
@@ -434,6 +441,10 @@ body.mode-t #mem{display:none!important}
       <h3><span><span id="dayTitle"></span> <span class="cnt" id="dayCnt"></span></span><span class="acts2"><button class="btn sm" id="pasteBtn" hidden>붙여넣기</button><button class="btn sm" id="addWeekly">매주 이 요일 반복</button><button class="btn sm pri" id="addDay">+ 이 날 일정 추가</button></span></h3>
       <ul class="list" id="dayList"></ul>
     </div>
+    <div class="box phs">
+      <h3>훈련 구간 <button class="btn sm pri" id="addPh">+ 구간 추가</button></h3>
+      <ul class="list" id="phList"></ul>
+    </div>
     <div class="box meds">
       <h3>등록된 약물 <button class="btn sm pri" id="addMed">+ 약물 추가</button></h3>
       <ul class="list" id="medList"></ul>
@@ -765,6 +776,18 @@ body.mode-t #mem{display:none!important}
     <div id="hPh" class="hph"></div>
   </form>
 </dialog>
+<dialog id="phDlg">
+  <form id="phForm" method="dialog" onsubmit="return false">
+    <h3 id="phT">훈련 구간 추가</h3>
+    <p class="note">기간을 정하면 캘린더에 형광펜처럼 줄이 그어져, 어떤 주간인지 한눈에 보여요. 회원 앱 일정에도 같이 보여요.</p>
+    <label class="fl"><span>무엇에 집중하는 구간인가요?</span><input type="text" id="phName" maxlength="40" placeholder="예: 근비대 1블록 · 하체 집중" required></label>
+    <div class="row"><label>시작<input type="date" id="phA" required></label><label>끝<input type="date" id="phB" required></label><label>빠르게<select id="phLen"><option value="">직접</option><option value="1">1주</option><option value="2">2주</option><option value="3">3주</option><option value="4">4주</option><option value="6">6주</option><option value="8">8주</option><option value="12">12주</option></select></label></div>
+    <div class="fl"><span>형광펜 색</span><div class="phc" id="phC"></div></div>
+    <label class="fl"><span>메모 (선택)</span><textarea id="phMemo" rows="2" maxlength="300" placeholder="예: RPE 7~8, 주 4회, 메인 리프트 볼륨 증가"></textarea></label>
+    <p class="note" id="phInfo"></p>
+    <div class="acts"><button type="button" class="btn rm" id="phDel" hidden>삭제</button><button type="button" class="btn" id="phX">취소</button><button type="submit" class="btn pri">저장</button></div>
+  </form>
+</dialog>
 <dialog id="clrDlg">
   <form id="clrForm" method="dialog">
     <h3>월별 약물 일괄 삭제</h3>
@@ -924,7 +947,7 @@ function renderCal(){
     const prog=ls.length?`<span class="prog"><i style="width:${Math.round(done/ls.length*100)}%"></i></span>`:'';
     const tag='div';
     const wk=i%7===0?weekCell(ds):'';
-    return wk+`<${tag} class="${cls}" data-d="${ds}" ${tag==='button'?'type="button"':'tabindex="0"'} aria-label="${ds} 복용 ${done}/${ls.length}"><span class="d"><span>${lbl}${woSet.has(ds)?'<i class="wo" title="운동·케어 기록 있음">'+woSet.get(ds)+'</i>':''}${S.notes[S.cur+'_'+ds]?'<i class="mo" title="메모 있음">메모</i>':''}</span>${ls.length?`<span class="cnt">${done}/${ls.length}</span>`:''}</span>${body}${prog}</${tag}>`;
+    return wk+`<${tag} class="${cls}" data-d="${ds}" ${tag==='button'?'type="button"':'tabindex="0"'} aria-label="${ds} 복용 ${done}/${ls.length}"><span class="d"><span>${lbl}${woSet.has(ds)?'<i class="wo" title="운동·케어 기록 있음">'+woSet.get(ds)+'</i>':''}${S.notes[S.cur+'_'+ds]?'<i class="mo" title="메모 있음">메모</i>':''}</span>${ls.length?`<span class="cnt">${done}/${ls.length}</span>`:''}</span>${phBands(S.cur,ds,d.getDay()===0||S.view==='week')}${body}${prog}</${tag}>`;
   }).join('');
   $('cal').className=S.view;
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.wk,fv=fk&&ae.value;
@@ -951,7 +974,7 @@ function render(){
   if(typeof M!=='undefined'&&M&&MODE==='m'&&M.ath&&M.ath[0]!=='?')S.cur=M.ath;
   if(S.cur&&!S.athletes.some(a=>a.id===S.cur))S.cur=null;
   if(!S.cur&&S.athletes.length)S.cur=S.athletes[0].id;
-  renderAth();renderCal();renderDay();renderMeds();renderCoach(true);bindDiet();if(typeof renderWo==='function')renderWo();if(typeof renderWeek==='function')renderWeek();if(typeof renderMember==='function'&&MODE){renderMember();renderChk()}
+  renderAth();renderCal();renderDay();renderMeds();try{renderPh()}catch(e){}renderCoach(true);bindDiet();if(typeof renderWo==='function')renderWo();if(typeof renderWeek==='function')renderWeek();if(typeof renderMember==='function'&&MODE){renderMember();renderChk()}
 }
 
 /* ---------- events ---------- */
@@ -1050,7 +1073,7 @@ function openAth(a){editAth=a;$('athDlgT').textContent=a?'선수 정보 수정':
 $('aCancel').onclick=()=>$('athDlg').close();
 $('athForm').addEventListener('submit',e=>{e.preventDefault();const name=$('aName').value.trim();if(!name)return;const id=editAth?editAth.id:uid();
   let code=normCode($('aCode').value);if(!code||S.athletes.some(x=>x.id!==id&&normCode(x.code)===code)){if(code)toast('다른 회원이 쓰는 코드라 새 코드로 바꿨어요.');code=newCode()}
-  const obj={name,memo:$('aMemo').value.trim(),code,created:editAth?.created||Date.now()};
+  const obj={name,memo:$('aMemo').value.trim(),code,created:editAth?.created||Date.now()};if(editAth&&Array.isArray(editAth.phases))obj.phases=editAth.phases;
   if($('aKid').checked)obj.guardian=editAth?.guardian||{at:Date.now()};
   if(mode==='db'){const i=S.athletes.findIndex(x=>x.id===id);if(i>=0)S.athletes[i]={...obj,id};else S.athletes.push({...obj,id})}
   S.cur=id;saveUI();put('athletes',id,obj);$('athDlg').close();render()});
@@ -1323,6 +1346,34 @@ $('exX').onclick=()=>$('exDlg').close();
 $('exGo').onclick=()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');if(r.empty)return toast('AI 분석에 동의한 회원이 없어요.');
   const url=URL.createObjectURL(new Blob([r.text],{type:'text/markdown;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=`BMS_coaching_${r.A}_${r.B}.md`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);toast('파일을 저장했어요. Claude 채팅에 올리고 "분석해줘"라고 하세요.')};
 $('exCopy').onclick=async()=>{const r=exBuild();if(!r)return toast('기간을 확인해 주세요.');if(r.empty)return toast('AI 분석에 동의한 회원이 없어요.');try{await navigator.clipboard.writeText(r.text);toast('복사했어요. Claude 채팅에 붙여넣으세요.')}catch(e){toast('복사가 막혀 있어요. 파일로 저장을 눌러 주세요.')}};
+
+
+/* ---------- 훈련 구간 (형광펜) ---------- */
+const PH_C=['#ffe94d','#9ff5b0','#ffb3d1','#a6d8ff','#ffc98a'];
+const phOf=ath=>{const a=S.athletes.find(x=>x.id===ath);return a&&Array.isArray(a.phases)?a.phases:[]};
+function phBands(ath,ds,rowStart){
+  return phOf(ath).filter(p=>p&&p.start<=ds&&ds<=p.end).map(p=>{const s=ds===p.start,e=ds===p.end,lab=s||rowStart;
+    const wk=Math.floor(dayDiff(p.start,ds)/7)+1,tot=Math.floor(dayDiff(p.start,p.end)/7)+1;
+    return `<span class="band${s?' s':''}${e?' e':''}" style="--c:${PH_C.includes(p.color)?p.color:PH_C[0]}" title="${esc(p.name)} ${esc(p.start)}~${esc(p.end)}${p.memo?' · '+esc(p.memo):''}">${lab?esc(p.name)+(tot>1?` <small>${wk}/${tot}주</small>`:''):'&nbsp;'}</span>`}).join('');
+}
+let editPh=null;
+function renderPh(){const L=phOf(S.cur).slice().sort((a,b)=>a.start<b.start?-1:1);
+  $('phList').innerHTML=!S.cur?'<li class="empty">선수를 선택하세요.</li>':L.length?L.map(p=>`<li><span class="sw" style="--c:${esc(p.color||PH_C[0])}"></span><span class="grow"><span class="nm">${esc(p.name)}</span><br><span class="meta">${esc(p.start)} ~ ${esc(p.end)} · ${Math.floor(dayDiff(p.start,p.end)/7)+1}주</span>${p.memo?'<br><span class="meta">'+esc(p.memo)+'</span>':''}</span><span class="acts2"><button class="btn sm" data-ph="${esc(p.id)}">수정</button></span></li>`).join(''):'<li class="empty">아직 구간이 없어요. 예: 4월 1일~22일 "근비대 1블록"</li>'}
+function openPh(p){if(!S.cur)return toast('먼저 선수를 선택하세요.');editPh=p;$('phT').textContent=p?'훈련 구간 수정':'훈련 구간 추가';
+  $('phName').value=p?p.name:'';$('phA').value=p?p.start:S.sel;const e=parse(S.sel);e.setDate(e.getDate()+27);$('phB').value=p?p.end:ymd(e);$('phMemo').value=p?p.memo||'':'';$('phLen').value=p?'':'4';
+  const col=p&&p.color||PH_C[phOf(S.cur).length%PH_C.length];$('phC').innerHTML=PH_C.map(c=>`<button type="button" style="--c:${c}" data-c="${c}" aria-pressed="${c===col}" aria-label="색"></button>`).join('');$('phDel').hidden=!p;phInfo();$('phDlg').showModal()}
+function phInfo(){const a=$('phA').value,b=$('phB').value;$('phInfo').textContent=isDate(a)&&isDate(b)&&a<=b?`${a} ~ ${b} · ${dayDiff(a,b)+1}일 (${Math.floor(dayDiff(a,b)/7)+1}주차까지)`:'끝 날짜가 시작보다 뒤여야 해요.'}
+$('phLen').onchange=()=>{const n=+$('phLen').value;if(!n||!isDate($('phA').value))return;const e=parse($('phA').value);e.setDate(e.getDate()+n*7-1);$('phB').value=ymd(e);phInfo()};
+$('phA').addEventListener('change',()=>{$('phLen').onchange();phInfo()});$('phB').addEventListener('change',()=>{$('phLen').value='';phInfo()});
+$('phC').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;$('phC').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+$('addPh').onclick=()=>openPh(null);$('phX').onclick=()=>$('phDlg').close();
+$('phList').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)openPh(phOf(S.cur).find(p=>p.id===b.dataset.ph))});
+function savePhases(list){const a=S.athletes.find(x=>x.id===S.cur);if(!a)return;a.phases=list;const {id,...r}=a;put('athletes',id,r);render()}
+$('phForm').addEventListener('submit',e=>{e.preventDefault();const name=$('phName').value.trim(),A=$('phA').value,B=$('phB').value;if(!name||!isDate(A)||!isDate(B)||A>B)return toast('이름과 날짜를 확인해 주세요.');
+  const c=($('phC').querySelector('[aria-pressed=true]')||{}).dataset?.c||PH_C[0];const o={id:editPh?editPh.id:uid(),name,start:A,end:B,color:c,memo:$('phMemo').value.trim()};
+  const L=phOf(S.cur).filter(p=>p.id!==o.id);L.push(o);savePhases(L);$('phDlg').close();toast('훈련 구간을 저장했어요.')});
+$('phDel').onclick=()=>{if(!editPh)return;if($('phDel').dataset.c!=='1'){$('phDel').dataset.c='1';$('phDel').textContent='한 번 더 누르면 삭제';return}
+  $('phDel').dataset.c='';$('phDel').textContent='삭제';savePhases(phOf(S.cur).filter(p=>p.id!==editPh.id));$('phDlg').close()};
 
 /* ---------- KakaoTalk message ---------- */
 let ktCtl=null;
@@ -1982,7 +2033,7 @@ function renderMCal(){
       const ds=ymd(dt),{P,d}=mcDay(ds);
       if(i%7===0){const wl=wkLabel(ds);h+=`<div class="mwl">${wl?esc(wl).replace('주차','<br>주차'):'–'}</div>`}
       const tr=trainOf(P,d),dn=tr&&!tr.c&&ds<=today;
-      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}</button>`}
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds,dt.getDay()===0)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}</button>`}
     $('mcBody').innerHTML='<div class="mcg mcg8">'+h+'</div>';
   }else{
     const e=new Date(MC.w);e.setDate(e.getDate()+6);const wl=wkLabel(ymd(MC.w));$('mcT').textContent=(wl?wl+' · ':'')+(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
@@ -1991,7 +2042,7 @@ function renderMCal(){
       const trT=tr?(tr.c==='pl'?(past?'✗ 안 함 · ':'예정 · ')+tr.t:tr.c==='cr'?'케어 · '+tr.t:'✓ '+tr.t):(past?'✗ 없음':'–');
       const dietT=menu.length?(mo?(mo>=menu.length?'✓ ':'')+mo+'/'+menu.length+'끼':(past?'✗ 0/'+menu.length+'끼':'–')):(String(d.eat||'').trim()||(d.photos||[]).length?'✓ 기록 있음':(past?'✗ 없음':'–'));
       const cls=t=>t.startsWith('✓')?'ok':t.startsWith('✗')?'no':'';
-      h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="wg">
+      h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="wg">${phOf(M.ath).filter(p=>p&&p.start<=ds&&ds<=p.end).map(p=>`<span class="bandw" style="--c:${PH_C.includes(p.color)?p.color:PH_C[0]}">${esc(p.name)} · ${Math.floor(dayDiff(p.start,ds)/7)+1}/${Math.floor(dayDiff(p.start,p.end)/7)+1}주</span>`).join('')}
         <span><small>체중</small><b>${d.w?esc(d.w)+'kg':'–'}</b></span>
         <span class="${cls(trT)}"><small>훈련</small><b>${esc(trT)}</b></span>
         <span class="${cls(dietT)}"><small>식단</small><b>${esc(dietT)}</b></span>
