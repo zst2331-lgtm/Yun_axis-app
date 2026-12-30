@@ -1,0 +1,36 @@
+.mtabs{grid-template-columns:1fr 1fr 1.1fr 1.6fr 1fr;gap:5px}
+.mtabs button{font-size:14px;padding:2px;letter-spacing:-.03em;position:relative}
+.mtabs button .dot{position:absolute;top:4px;right:4px;margin:0}
+.ach-l{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.ach-l li{display:flex;gap:12px;align-items:center}
+.ach-l li>div{flex:1;display:grid;gap:1px}
+.ach-l b{font-size:15px;line-height:1.35}
+.ach-l li:not(.on) b{color:var(--mute)}
+.ach-l div>span{font-size:13px;color:var(--mute)}
+.ach-l small{font-size:12px;color:var(--mute)}
+.ach-l small.ach-at{color:var(--emd);font-weight:700}
+.ach-b{flex:none;width:50px;height:56px;display:grid;place-items:center;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.ach-b svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ach-b.t1{background:#c98a5b;color:#2b1405}
+.ach-b.t2{background:#b9c4c9;color:#12201a}
+.ach-b.t3{background:#f2b91d;color:#2e2000}
+.ach-b.off{background:var(--soft);color:var(--mute)}
+.ach-b.off svg{opacity:.55}
+.ach-p{display:flex;align-items:center;gap:8px}
+.ach-p>i{flex:1;height:7px;border-radius:9px;background:var(--soft);overflow:hidden;box-shadow:inset 0 0 0 1px light-dark(#0002,#fff2)}
+.ach-p>i>i{display:block;height:100%;background:var(--em);border-radius:9px}
+.ach-p.big>i{height:12px}
+.ach-l div>span.ach-p{margin-top:3px}
+.ach-dd{margin:0;display:flex;align-items:baseline;gap:10px;font-size:14px}
+.ach-dd b{font-size:26px;font-weight:800;line-height:1.1}
+.ach-l b .ach-new{font-size:11px;font-weight:800;background:#d6335b;color:#fff;border-radius:99px;padding:1px 7px;white-space:nowrap}
+.ach-pop{position:fixed;left:50%;bottom:20px;width:min(380px,92vw);margin-left:calc(min(380px,92vw)/-2);z-index:20;display:flex;align-items:center;gap:14px;text-align:left;background:#04140d;color:#fff;border:2px solid var(--em);border-radius:14px;padding:12px 16px;animation:ach-in .35s ease-out}
+.ach-pop>span:last-child{display:grid}
+.ach-pop small{color:#7fe0b8;font-size:13px;font-weight:700}
+.ach-pop b,.ach-l b,.ach-l div>span{word-break:keep-all}
+.ach-pop b{font-size:17px;line-height:1.3}
+@keyframes ach-in{from{transform:translateY(120%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.ach-pop{animation:none}}
+#cmpL{display:grid;gap:12px}
+.ach-c{margin:0;border:2px solid var(--soft);border-radius:12px;padding:12px;display:grid;gap:10px}
+.ach-c .btn{justify-self:start}

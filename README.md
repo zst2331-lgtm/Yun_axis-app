@@ -13,6 +13,7 @@ Claude 아티팩트 '투약 스케줄 캘린더 v2'를 Supabase 저장소로 옮
 - config.js: Supabase 주소와 anon 키
 - setup.sql: Supabase SQL Editor에 한 번 실행
 - lib/supabase.js: supabase-js 2.120.0
+- achievements.js, achievements.css: 회원 업적 탭과 달성 알림, 트레이너의 대회 일정 창. 업적 이름·조건은 achievements.js 위쪽 DEF 목록에서 고침
 - manifest.json, sw.js, icon-*.png: 홈 화면 설치용
 
 ## 설정 순서
