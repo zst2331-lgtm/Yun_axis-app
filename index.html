@@ -278,7 +278,10 @@ body.mode-t #mem{display:none!important}
 .mcg .dw:first-child{color:#d6335b}
 .mcd{border:1px solid var(--line);border-radius:6px;min-height:62px;padding:2px;font-size:10px;line-height:1.25;background:var(--card);color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:1px;overflow:hidden;cursor:pointer;font-family:inherit}
 .mcd.out{opacity:.35}.mcd.td{outline:3px solid var(--em);outline-offset:-2px}
-.mcd .n{font-weight:800;font-size:12px}
+.mcd .n{font-weight:800;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:2px}
+.mcd .ck{font-style:normal;font-size:9px;font-weight:800;border-radius:6px;padding:0 3px}.ck.f{background:#00a86b;color:#fff}.ck.p{background:#f29f05;color:#fff}.ck.z{background:var(--soft);color:var(--mute)}
+.mcd .cb{display:block;margin-top:auto;height:4px;border-radius:2px;background:var(--soft);overflow:hidden}.mcd .cb b{display:block;height:100%}.cb .f{background:#00a86b}.cb .p{background:#f29f05}.cb .z{background:transparent}
+.mwd .it>div.ckl{border-left-color:#f29f05;font-size:12px}.mwd .it>div.ckl.f{border-left-color:#00a86b}.mwd .it>div.ckl.z{border-left-color:var(--mute);color:var(--mute)}
 .mcd .l{display:block;border-radius:3px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#00a86b;color:#fff}
 .mcd .l.pl{background:transparent;color:var(--emd);border:1px dashed var(--em)}.mcd .l.cr{background:#2f6fed}
 .mcd .l.st{background:var(--pink);color:var(--pinkink)}.mcd .l.ok::after{content:' ✓'}
@@ -628,7 +631,7 @@ body.mode-t #mem{display:none!important}
         <div class="mcalh"><button type="button" class="btn" id="mcPrev" aria-label="이전">◀</button><b id="mcT"></b><button type="button" class="btn" id="mcNext" aria-label="다음">▶</button><button type="button" class="btn" id="mcNow">오늘</button></div>
         <div id="mcBody"></div>
         <div class="mleg"><span style="--c:#00a86b">운동</span><span style="--c:#fff" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span><span style="--c:#e8457a">스텍</span></div>
-        <p class="mempty" style="margin:0;font-size:13px">날짜를 누르면 그날 할 일과 기록을 볼 수 있어요.</p>
+        <p class="mempty" style="margin:0;font-size:13px">날짜 옆 숫자는 그날 일일 체크(운동·식단·스텍) 완료 수예요. 초록=모두 완료, 주황=일부. 날짜를 누르면 그날 체크하고 기록할 수 있어요.</p>
       </div></div>
     <div class="mcard"><h2><span>1년 한눈에</span></h2>
       <div class="in">
@@ -1952,6 +1955,10 @@ $('mdPrev').onclick=()=>mStep(-1);$('mdNext').onclick=()=>mStep(1);$('mdToday').
 /* 일정 (1달 · 1년) */
 const MC={v:'m',a:null,w:null,y:null};
 function mcDay(ds){return {P:mPlans(ds).map(([,w])=>w),st:doses(ds),d:mDaily(ds)}}
+function mcChk(ds,P,st,d){const sv=M.ds;M.ds=ds;let menu=[];try{menu=mMenu()}catch(e){}M.ds=sv;
+  const ml=menu.length,mo=d.meals?Object.keys(d.meals).filter(k=>+k<ml).length:0,so=st.filter(x=>isDone(x.key)).length,wo=d.wdone?1:0;
+  return {n:1+ml+st.length,ok:wo+mo+so,wo,ml,mo,sn:st.length,so}}
+const mcPct=c=>c.ok===0?'z':c.ok>=c.n?'f':'p';
 const mcOwn=(P,d)=>!P.some(w=>w.type==='train'||!w.type)&&(String(d.wlog||'').trim()||d.wdone);
 function renderMCal(){
   const t=new Date(),today=ymd(t);
@@ -1967,7 +1974,8 @@ function renderMCal(){
       const ds=ymd(dt),{P,st,d}=mcDay(ds),own=mcOwn(P,d);
       const lines=(own?`<span class="l">${esc(String(d.wlog||'').trim().split('\n')[0].slice(0,30)||'운동 완료')}</span>`:'')+P.slice(0,own?1:2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>(own?1:2)?`<span class="l pl">+${P.length-(own?1:2)}</span>`:'')
         +(st.length?`<span class="l st${st.every(x=>isDone(x.key))?' ok':''}">${esc(st.length===1?st[0].m.name:'스텍 '+st.length)}</span>`:'');
-      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${lines}</button>`}
+      const ck=ds<=today?mcChk(ds,P,st,d):null;
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}${ck?' 체크 '+ck.ok+'/'+ck.n:''}"><span class="n">${dt.getDate()}${ck?`<em class="ck ${mcPct(ck)}">${ck.ok}/${ck.n}</em>`:''}</span>${lines}${ck?`<i class="cb"><b class="${mcPct(ck)}" style="width:${Math.round(ck.ok/ck.n*100)}%"></b></i>`:''}</button>`}
     $('mcBody').innerHTML='<div class="mcg">'+h+'</div>';
   }else{
     const e=new Date(MC.w);e.setDate(e.getDate()+6);$('mcT').textContent=(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
@@ -1976,6 +1984,7 @@ function renderMCal(){
       if(own)it+=`<div><b>내 운동 기록${d.wdone?' ✓':''}</b>${String(d.wlog||'').trim()?`<span style="display:block;white-space:pre-wrap;color:var(--mute)">${esc(String(d.wlog).slice(0,300))}</span>`:''}</div>`;
       for(const w of P)it+=`<div class="${w.type==='plan'?'pl':w.type==='care'?'cr':''}"><b>${esc(w.title||(w.type==='care'?'케어':'운동'))}</b>${w.type==='plan'?' <small style="color:var(--mute)">계획'+(d.wdone?' · 완료 ✓':'')+'</small>':''}${(w.ex||[]).length?'<ul>'+(w.ex||[]).slice(0,8).map(x=>`<li>${esc(x.name)} ${esc(setsText(x.sets||[]))}</li>`).join('')+'</ul>':''}${w.type==='care'&&w.memo?`<span style="display:block;color:var(--mute)">${esc(String(w.memo).slice(0,120))}</span>`:''}</div>`;
       if(st.length)it+=`<div class="st">${st.map(x=>esc(x.m.name)+(isDone(x.key)?' ✓':'')).join(', ')}</div>`;
+      if(ds<=today){const c=mcChk(ds,P,st,d);it=`<div class="ckl ${mcPct(c)}"><b>일일 체크 ${c.ok}/${c.n}</b> · 운동 ${c.wo?'✓':'✗'}${c.ml?' · 식단 '+c.mo+'/'+c.ml:''}${c.sn?' · 스텍 '+c.so+'/'+c.sn:''}</div>`+it}
       h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="it">${it||'<span class="em">일정 없음</span>'}</span></button>`}
     $('mcBody').innerHTML='<div class="mwk">'+h+'</div>';
   }
