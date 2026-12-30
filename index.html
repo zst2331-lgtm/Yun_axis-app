@@ -295,6 +295,10 @@ body.mode-t #mem{display:none!important}
 .mwd.td{outline:3px solid var(--em);outline-offset:-2px}.mwd .dd{font-weight:800;font-size:15px;line-height:1.2}.mwd .dd small{display:block;font-size:12px;color:var(--mute);font-weight:700}
 .mwd .it{display:grid;gap:4px;font-size:13px;min-width:0}.mwd .it>div{border-left:4px solid #00a86b;padding-left:6px}.mwd .it>div.pl{border-left-style:dashed}.mwd .it>div.cr{border-color:#2f6fed}.mwd .it>div.st{border-color:#e8457a}
 .mwd .it ul{margin:2px 0 0;padding-left:16px;color:var(--mute)}.mwd .em{color:var(--mute);font-size:13px}
+.mcg8{grid-template-columns:34px repeat(7,1fr)}.mwl{display:grid;place-items:center;text-align:center;font-size:11px;line-height:1.1;font-weight:800;color:var(--emd);background:var(--soft);border-radius:6px}.mcg8 .dw:first-child{color:var(--emd)}.mcg8 .dw:nth-child(2){color:#d6335b}
+.mcd .kg{font-size:10px;font-weight:800;color:var(--ink)}
+.mwd .wg{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;min-width:0}.mwd .wg>span{display:grid;min-width:0}.mwd .wg small{font-size:11px;color:var(--mute);font-weight:700}.mwd .wg b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mwd .wg .ok b{color:var(--emd)}.mwd .wg .no b{color:#d6335b}
 .mleg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute)}.mleg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px;background:var(--c)}
 .mtabs button{border:2px solid #04140d;background:transparent;color:#04140d;border-radius:10px;min-height:44px;font-weight:800;font-size:15px;padding:4px}
 .mtabs button[aria-pressed=true]{background:#04140d;color:#fff}
@@ -630,8 +634,8 @@ body.mode-t #mem{display:none!important}
       <div class="in">
         <div class="mcalh"><button type="button" class="btn" id="mcPrev" aria-label="이전">◀</button><b id="mcT"></b><button type="button" class="btn" id="mcNext" aria-label="다음">▶</button><button type="button" class="btn" id="mcNow">오늘</button></div>
         <div id="mcBody"></div>
-        <div class="mleg"><span style="--c:#00a86b">운동</span><span style="--c:#fff" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span><span style="--c:#e8457a">스텍</span></div>
-        <p class="mempty" style="margin:0;font-size:13px">날짜 옆 숫자는 그날 일일 체크(운동·식단·스텍) 완료 수예요. 초록=모두 완료, 주황=일부. 날짜를 누르면 그날 체크하고 기록할 수 있어요.</p>
+        <div class="mleg"><span style="--c:#00a86b">운동 함</span><span style="--c:#fff" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span></div>
+        <p class="mempty" style="margin:0;font-size:13px">주 보기: 체중·훈련·식단·수면 / 월 보기: 주차·체중·훈련. 날짜를 누르면 그날 체크하고 기록할 수 있어요.</p>
       </div></div>
     <div class="mcard"><h2><span>1년 한눈에</span></h2>
       <div class="in">
@@ -1966,26 +1970,32 @@ function renderMCal(){
   if(!MC.w){MC.w=new Date(t);MC.w.setDate(t.getDate()-t.getDay())}
   if(MC.y==null)MC.y=t.getFullYear();
   document.querySelectorAll('#mCalV button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===MC.v)));
+  const trainOf=(P,d)=>{const done=P.find(w=>w.type==='train'||!w.type),care=P.find(w=>w.type==='care'),plan=P.find(w=>w.type==='plan');
+    if(done)return {c:'',t:done.title||'운동'};if(String(d.wlog||'').trim()||d.wdone)return {c:'',t:(plan&&plan.title)||String(d.wlog||'').trim().split('\n')[0].slice(0,24)||'운동 완료'};
+    if(care)return {c:'cr',t:care.title||'케어'};if(plan)return {c:'pl',t:plan.title||'계획'};return null};
+  const wkLabel=sd=>{const w=S.weeks[M.ath+'_'+sd];return w&&w.label?String(w.label).replace(/주차$/,'')+'주차':''};
   if(MC.v==='m'){
     const y=MC.a.getFullYear(),m=MC.a.getMonth();$('mcT').textContent=y+'년 '+(m+1)+'월';
     const first=new Date(y,m,1),start=new Date(first);start.setDate(1-first.getDay());
-    let h=DOW.map(x=>`<div class="dw">${x}</div>`).join('');
+    let h='<div class="dw">주차</div>'+DOW.map(x=>`<div class="dw">${x}</div>`).join('');
     for(let i=0;i<42;i++){const dt=new Date(start);dt.setDate(start.getDate()+i);if(i===35&&dt.getMonth()!==m)break;
-      const ds=ymd(dt),{P,st,d}=mcDay(ds),own=mcOwn(P,d);
-      const lines=(own?`<span class="l">${esc(String(d.wlog||'').trim().split('\n')[0].slice(0,30)||'운동 완료')}</span>`:'')+P.slice(0,own?1:2).map(w=>`<span class="l ${w.type==='plan'?'pl':w.type==='care'?'cr':''}${d.wdone&&w.type==='plan'?' ok':''}">${esc(w.title||(w.type==='care'?'케어':'운동'))}</span>`).join('')+(P.length>(own?1:2)?`<span class="l pl">+${P.length-(own?1:2)}</span>`:'')
-        +(st.length?`<span class="l st${st.every(x=>isDone(x.key))?' ok':''}">${esc(st.length===1?st[0].m.name:'스텍 '+st.length)}</span>`:'');
-      const ck=ds<=today?mcChk(ds,P,st,d):null;
-      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}${ck?' 체크 '+ck.ok+'/'+ck.n:''}"><span class="n">${dt.getDate()}${ck?`<em class="ck ${mcPct(ck)}">${ck.ok}/${ck.n}</em>`:''}</span>${lines}${ck?`<i class="cb"><b class="${mcPct(ck)}" style="width:${Math.round(ck.ok/ck.n*100)}%"></b></i>`:''}</button>`}
-    $('mcBody').innerHTML='<div class="mcg">'+h+'</div>';
+      const ds=ymd(dt),{P,d}=mcDay(ds);
+      if(i%7===0){const wl=wkLabel(ds);h+=`<div class="mwl">${wl?esc(wl).replace('주차','<br>주차'):'–'}</div>`}
+      const tr=trainOf(P,d),dn=tr&&!tr.c&&ds<=today;
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}</button>`}
+    $('mcBody').innerHTML='<div class="mcg mcg8">'+h+'</div>';
   }else{
-    const e=new Date(MC.w);e.setDate(e.getDate()+6);$('mcT').textContent=(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
-    let h='';for(let i=0;i<7;i++){const dt=new Date(MC.w);dt.setDate(MC.w.getDate()+i);const ds=ymd(dt),{P,st,d}=mcDay(ds),own=mcOwn(P,d);
-      let it='';
-      if(own)it+=`<div><b>내 운동 기록${d.wdone?' ✓':''}</b>${String(d.wlog||'').trim()?`<span style="display:block;white-space:pre-wrap;color:var(--mute)">${esc(String(d.wlog).slice(0,300))}</span>`:''}</div>`;
-      for(const w of P)it+=`<div class="${w.type==='plan'?'pl':w.type==='care'?'cr':''}"><b>${esc(w.title||(w.type==='care'?'케어':'운동'))}</b>${w.type==='plan'?' <small style="color:var(--mute)">계획'+(d.wdone?' · 완료 ✓':'')+'</small>':''}${(w.ex||[]).length?'<ul>'+(w.ex||[]).slice(0,8).map(x=>`<li>${esc(x.name)} ${esc(setsText(x.sets||[]))}</li>`).join('')+'</ul>':''}${w.type==='care'&&w.memo?`<span style="display:block;color:var(--mute)">${esc(String(w.memo).slice(0,120))}</span>`:''}</div>`;
-      if(st.length)it+=`<div class="st">${st.map(x=>esc(x.m.name)+(isDone(x.key)?' ✓':'')).join(', ')}</div>`;
-      if(ds<=today){const c=mcChk(ds,P,st,d);it=`<div class="ckl ${mcPct(c)}"><b>일일 체크 ${c.ok}/${c.n}</b> · 운동 ${c.wo?'✓':'✗'}${c.ml?' · 식단 '+c.mo+'/'+c.ml:''}${c.sn?' · 스텍 '+c.so+'/'+c.sn:''}</div>`+it}
-      h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="it">${it||'<span class="em">일정 없음</span>'}</span></button>`}
+    const e=new Date(MC.w);e.setDate(e.getDate()+6);const wl=wkLabel(ymd(MC.w));$('mcT').textContent=(wl?wl+' · ':'')+(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
+    let h='';for(let i=0;i<7;i++){const dt=new Date(MC.w);dt.setDate(MC.w.getDate()+i);const ds=ymd(dt),{P,d}=mcDay(ds),past=ds<=today;
+      const tr=trainOf(P,d),sv=M.ds;M.ds=ds;let menu=[];try{menu=mMenu()}catch(err){}M.ds=sv;const mo=d.meals?Object.keys(d.meals).filter(k=>+k<menu.length).length:0;
+      const trT=tr?(tr.c==='pl'?(past?'✗ 안 함 · ':'예정 · ')+tr.t:tr.c==='cr'?'케어 · '+tr.t:'✓ '+tr.t):(past?'✗ 없음':'–');
+      const dietT=menu.length?(mo?(mo>=menu.length?'✓ ':'')+mo+'/'+menu.length+'끼':(past?'✗ 0/'+menu.length+'끼':'–')):(String(d.eat||'').trim()||(d.photos||[]).length?'✓ 기록 있음':(past?'✗ 없음':'–'));
+      const cls=t=>t.startsWith('✓')?'ok':t.startsWith('✗')?'no':'';
+      h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="wg">
+        <span><small>체중</small><b>${d.w?esc(d.w)+'kg':'–'}</b></span>
+        <span class="${cls(trT)}"><small>훈련</small><b>${esc(trT)}</b></span>
+        <span class="${cls(dietT)}"><small>식단</small><b>${esc(dietT)}</b></span>
+        <span><small>수면</small><b>${d.sleep?esc(d.sleep):'–'}</b></span></span></button>`}
     $('mcBody').innerHTML='<div class="mwk">'+h+'</div>';
   }
   // 1년
