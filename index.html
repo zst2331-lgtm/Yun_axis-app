@@ -57,7 +57,8 @@ main{max-width:1440px;margin:0 auto;padding:16px;display:grid;grid-template-colu
 .cell.out{opacity:.4}
 .cell.sel{background:var(--pink);color:var(--pinkink)}
 .cell .d{font-weight:800;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:4px}
-.band{display:block;margin:0 -10px 0 -8px;padding:1px 8px;background:var(--c);color:#1a1a1a;font-size:12px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px;opacity:.92}
+.band{display:block;margin:0 -10px 0 -8px;padding:1px 8px;background:var(--c);color:#1a1a1a;font-size:12px;font-weight:800;line-height:1.35;white-space:nowrap;min-height:18px}
+.band{position:relative}.band .bl{position:absolute;left:0;top:0;bottom:0;z-index:3;width:calc(var(--n)*100% + (var(--n) - 1)*4px);display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}.band .bl small{margin-left:4px;font-weight:700;opacity:.75}
 .band.s{border-top-left-radius:9px;border-bottom-left-radius:9px;margin-left:-2px}.band.e{border-top-right-radius:9px;border-bottom-right-radius:9px;margin-right:-2px}
 .phc{display:flex;gap:8px;flex-wrap:wrap}.phc button{width:40px;height:32px;border-radius:8px;border:2px solid var(--line);background:var(--c);padding:0}.phc button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
 #phList .sw{width:14px;height:14px;border-radius:4px;background:var(--c);flex:none;margin-top:3px}
@@ -387,6 +388,8 @@ body.mode-t #mem{display:none!important}
 .ktab .kph{display:flex;gap:3px;flex-wrap:wrap;margin-top:3px}.ktab .kph img{width:40px;height:40px;object-fit:cover;border-radius:4px}
 .codebox{display:flex;gap:6px;align-items:center}.codebox input{flex:1;text-transform:uppercase;letter-spacing:.1em;font-weight:800}
 .tabs a.tm{border-style:dashed}
+
+.cell,.mcd{overflow:visible!important}
 </style>
 </head>
 <body>
@@ -947,7 +950,7 @@ function renderCal(){
     const prog=ls.length?`<span class="prog"><i style="width:${Math.round(done/ls.length*100)}%"></i></span>`:'';
     const tag='div';
     const wk=i%7===0?weekCell(ds):'';
-    return wk+`<${tag} class="${cls}" data-d="${ds}" ${tag==='button'?'type="button"':'tabindex="0"'} aria-label="${ds} 복용 ${done}/${ls.length}"><span class="d"><span>${lbl}${woSet.has(ds)?'<i class="wo" title="운동·케어 기록 있음">'+woSet.get(ds)+'</i>':''}${S.notes[S.cur+'_'+ds]?'<i class="mo" title="메모 있음">메모</i>':''}</span>${ls.length?`<span class="cnt">${done}/${ls.length}</span>`:''}</span>${phBands(S.cur,ds,d.getDay()===0||S.view==='week')}${body}${prog}</${tag}>`;
+    return wk+`<${tag} class="${cls}" data-d="${ds}" ${tag==='button'?'type="button"':'tabindex="0"'} aria-label="${ds} 복용 ${done}/${ls.length}"><span class="d"><span>${lbl}${woSet.has(ds)?'<i class="wo" title="운동·케어 기록 있음">'+woSet.get(ds)+'</i>':''}${S.notes[S.cur+'_'+ds]?'<i class="mo" title="메모 있음">메모</i>':''}</span>${ls.length?`<span class="cnt">${done}/${ls.length}</span>`:''}</span>${phBands(S.cur,ds)}${body}${prog}</${tag}>`;
   }).join('');
   $('cal').className=S.view;
   const ae=document.activeElement,fk=ae&&ae.dataset&&ae.dataset.wk,fv=fk&&ae.value;
@@ -1351,10 +1354,12 @@ $('exCopy').onclick=async()=>{const r=exBuild();if(!r)return toast('기간을 �
 /* ---------- 훈련 구간 (형광펜) ---------- */
 const PH_C=['#ffe94d','#9ff5b0','#ffb3d1','#a6d8ff','#ffc98a'];
 const phOf=ath=>{const a=S.athletes.find(x=>x.id===ath);return a&&Array.isArray(a.phases)?a.phases:[]};
-function phBands(ath,ds,rowStart){
-  return phOf(ath).filter(p=>p&&p.start<=ds&&ds<=p.end).map(p=>{const s=ds===p.start,e=ds===p.end,lab=s||rowStart;
-    const wk=Math.floor(dayDiff(p.start,ds)/7)+1,tot=Math.floor(dayDiff(p.start,p.end)/7)+1;
-    return `<span class="band${s?' s':''}${e?' e':''}" style="--c:${PH_C.includes(p.color)?p.color:PH_C[0]}" title="${esc(p.name)} ${esc(p.start)}~${esc(p.end)}${p.memo?' · '+esc(p.memo):''}">${lab?esc(p.name)+(tot>1?` <small>${wk}/${tot}주</small>`:''):'&nbsp;'}</span>`}).join('');
+function phBands(ath,ds){const dw=parse(ds).getDay();
+  return phOf(ath).filter(p=>p&&p.start<=ds&&ds<=p.end).map(p=>{const s=ds===p.start,e=ds===p.end,first=s||dw===0;
+    let lab='';if(first){const end=parse(ds);end.setDate(end.getDate()+6-dw);const segEnd=ymd(end)<p.end?ymd(end):p.end,n=dayDiff(ds,segEnd)+1;
+      const s0=parse(p.start);s0.setDate(s0.getDate()-s0.getDay());const S0=ymd(s0),wk=Math.floor(dayDiff(S0,ds)/7)+1,tot=Math.floor(dayDiff(S0,p.end)/7)+1;
+      lab=`<span class="bl" style="--n:${n}">${esc(p.name)}${tot>1?` <small>${wk}/${tot}주</small>`:''}</span>`}
+    return `<span class="band${s?' s':''}${e?' e':''}" style="--c:${PH_C.includes(p.color)?p.color:PH_C[0]}" title="${esc(p.name)} ${esc(p.start)}~${esc(p.end)}${p.memo?' · '+esc(p.memo):''}">${lab||'&nbsp;'}</span>`}).join('');
 }
 let editPh=null;
 function renderPh(){const L=phOf(S.cur).slice().sort((a,b)=>a.start<b.start?-1:1);
@@ -2033,7 +2038,7 @@ function renderMCal(){
       const ds=ymd(dt),{P,d}=mcDay(ds);
       if(i%7===0){const wl=wkLabel(ds);h+=`<div class="mwl">${wl?esc(wl).replace('주차','<br>주차'):'–'}</div>`}
       const tr=trainOf(P,d),dn=tr&&!tr.c&&ds<=today;
-      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds,dt.getDay()===0)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}</button>`}
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}</button>`}
     $('mcBody').innerHTML='<div class="mcg mcg8">'+h+'</div>';
   }else{
     const e=new Date(MC.w);e.setDate(e.getDate()+6);const wl=wkLabel(ymd(MC.w));$('mcT').textContent=(wl?wl+' · ':'')+(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
