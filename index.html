@@ -399,6 +399,8 @@ body.mode-t #mem{display:none!important}
 .wcar{display:grid;grid-template-columns:1.4fr .8fr .8fr 1.6fr .9fr auto;gap:6px;align-items:center}.wcar input{min-width:0;width:100%}
 @media(max-width:700px){.wcar{grid-template-columns:1fr 1fr 1fr auto}.wcar>input[data-cf=kind]{grid-column:1/-2}.wcar>input[data-cf=int]{grid-column:1/-1}}
 .wtag.ca,.wn.ca{background:#e0f2ff;color:#0b4f8a;border-color:#3b9fe8!important}
+
+.mcd .l.ca{background:#3b9fe8;color:#fff}.mwd .wg b{white-space:normal;overflow:visible;text-overflow:clip}.mca{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:5px;background:#e0f2ff;color:#0b4f8a}
 </style>
 </head>
 <body>
@@ -658,7 +660,7 @@ body.mode-t #mem{display:none!important}
       <div class="in">
         <div class="mcalh"><button type="button" class="btn" id="mcPrev" aria-label="이전">◀</button><b id="mcT"></b><button type="button" class="btn" id="mcNext" aria-label="다음">▶</button><button type="button" class="btn" id="mcNow">오늘</button></div>
         <div id="mcBody"></div>
-        <div class="mleg"><span style="--c:#00a86b">운동 함</span><span style="--c:#fff" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span></div>
+        <div class="mleg"><span style="--c:#00a86b">운동 함</span><span style="--c:#fff" class="lp">운동 계획</span><span style="--c:#2f6fed">케어</span><span style="--c:#3b9fe8">유산소 (분)</span></div>
         <p class="mempty" style="margin:0;font-size:13px">주 보기: 체중·훈련·식단·수면 / 월 보기: 주차·체중·훈련. 날짜를 누르면 그날 체크하고 기록할 수 있어요.</p>
       </div></div>
     <div class="mcard"><h2><span>1년 한눈에</span></h2>
@@ -1983,7 +1985,7 @@ function renderMToday(full){
   const P=mPlans(ds),menu=mMenu(),st=doses(ds);let n=0,ok=0;
   let h='';
   h+='<p class="mgrp">운동</p>';
-  const planH=P.map(([,w])=>`<div style="font-size:14px"><b>${esc(w.title||(w.type==='care'?'케어':'훈련'))}</b>${(w.ex||[]).length?'<ul style="margin:4px 0 0;padding-left:18px">'+(w.ex||[]).map(x=>`<li>${esc(x.name)} <span class="meta">${esc(setsText(x.sets||[]))}</span></li>`).join('')+'</ul>':''}${w.memo&&w.type!=='train'?`<small style="display:block;white-space:pre-wrap;color:var(--mute)">${esc(String(w.memo).slice(0,600))}</small>`:''}</div>`).join('');
+  const planH=P.map(([,w])=>`<div style="font-size:14px"><b>${esc(w.title||(w.type==='care'?'케어':'훈련'))}</b>${(w.ex||[]).length?'<ul style="margin:4px 0 0;padding-left:18px">'+(w.ex||[]).map(x=>`<li>${esc(x.name)} <span class="meta">${esc(setsText(x.sets||[]))}</span></li>`).join('')+'</ul>':''}${(w.cardio||[]).length?'<ul style="margin:4px 0 0;padding-left:18px">'+w.cardio.map(c=>`<li><span class="mca">유산소</span> ${esc(c.kind||'유산소')} <span class="meta">${esc(caText(c).split(' · ').slice(1).join(' · '))}</span></li>`).join('')+'</ul>':''}${w.memo&&w.type!=='train'?`<small style="display:block;white-space:pre-wrap;color:var(--mute)">${esc(String(w.memo).slice(0,600))}</small>`:''}</div>`).join('');
   n++;if(d.wdone)ok++;
   h+=`<ul class="mtodo"><li class="${d.wdone?'ok':''}"><input type="checkbox" id="mWd" ${d.wdone?'checked':''}><label for="mWd"><span class="t">${P.length?'오늘 운동 완료':'운동했어요 (계획 없음)'}</span></label></li></ul>${planH||'<p class="mempty">오늘은 정해진 운동 계획이 없어요.</p>'}`;
   h+='<p class="mgrp">식단</p>';
@@ -2063,13 +2065,13 @@ function renderMCal(){
       const ds=ymd(dt),{P,d}=mcDay(ds);
       if(i%7===0){const wl=wkLabel(ds);h+=`<div class="mwl">${wl?esc(wl).replace('주차','<br>주차'):'–'}</div>`}
       const tr=trainOf(P,d),dn=tr&&!tr.c&&ds<=today;
-      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}${mNoteOf(ds)?`<span class="mo" title="${esc(mNoteOf(ds))}">${esc(mNoteOf(ds).split('\n')[0])}</span>`:''}</button>`}
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}${P.some(w=>(w.cardio||[]).length)?`<span class="l ca">${P.reduce((t,w)=>t+caMin(w),0)?P.reduce((t,w)=>t+caMin(w),0)+'분':'유산소'}</span>`:''}${mNoteOf(ds)?`<span class="mo" title="${esc(mNoteOf(ds))}">${esc(mNoteOf(ds).split('\n')[0])}</span>`:''}</button>`}
     $('mcBody').innerHTML='<div class="mcg mcg8">'+h+'</div>';
   }else{
     const e=new Date(MC.w);e.setDate(e.getDate()+6);const wl=wkLabel(ymd(MC.w));$('mcT').textContent=(wl?wl+' · ':'')+(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
     let h='';for(let i=0;i<7;i++){const dt=new Date(MC.w);dt.setDate(MC.w.getDate()+i);const ds=ymd(dt),{P,d}=mcDay(ds),past=ds<=today;
       const tr=trainOf(P,d),sv=M.ds;M.ds=ds;let menu=[];try{menu=mMenu()}catch(err){}M.ds=sv;const mo=d.meals?Object.keys(d.meals).filter(k=>+k<menu.length).length:0;
-      const trT=tr?(tr.c==='pl'?(past?'✗ 안 함 · ':'예정 · ')+tr.t:tr.c==='cr'?'케어 · '+tr.t:'✓ '+tr.t):(past?'✗ 없음':'–');
+      const caN=P.reduce((t,w)=>t+(w.cardio||[]).length,0),caM=P.reduce((t,w)=>t+caMin(w),0),caS=caN?' + 유산소'+(caM?' '+caM+'분':''):'';const trT=tr?(tr.c==='pl'?(past?'✗ 안 함 · ':'예정 · ')+tr.t+caS:tr.c==='cr'?'케어 · '+tr.t:'✓ '+tr.t+caS):(past?'✗ 없음':'–');
       const dietT=menu.length?(mo?(mo>=menu.length?'✓ ':'')+mo+'/'+menu.length+'끼':(past?'✗ 0/'+menu.length+'끼':'–')):(String(d.eat||'').trim()||(d.photos||[]).length?'✓ 기록 있음':(past?'✗ 없음':'–'));
       const cls=t=>t.startsWith('✓')?'ok':t.startsWith('✗')?'no':'';
       h+=`<button type="button" class="mwd${ds===today?' td':''}" data-mcd="${ds}"><span class="dd">${dt.getDate()}<small>${DOW[dt.getDay()]}요일</small></span><span class="wg">${phOf(M.ath).filter(p=>p&&p.start<=ds&&ds<=p.end).map(p=>`<span class="bandw" style="--c:${PH_C.includes(p.color)?p.color:PH_C[0]}">${esc(p.name)} · ${Math.floor(dayDiff(p.start,ds)/7)+1}/${Math.floor(dayDiff(p.start,p.end)/7)+1}주</span>`).join('')}
