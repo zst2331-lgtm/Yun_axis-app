@@ -390,6 +390,10 @@ body.mode-t #mem{display:none!important}
 .tabs a.tm{border-style:dashed}
 
 .cell,.mcd{overflow:visible!important}
+
+.mcd .mo{display:block;border-radius:3px;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f5a524;color:#1a1a1a;font-weight:700}
+.mwd .mwn{grid-column:1/-1;background:color-mix(in srgb,#f5a524 18%,transparent);border-left:3px solid #f5a524;border-radius:4px;padding:3px 6px}.mwd .mwn b{white-space:pre-wrap;font-weight:600}
+.mnote{border-color:#f5a524}.mnote #mNote{white-space:pre-wrap;line-height:1.5}
 </style>
 </head>
 <body>
@@ -599,6 +603,7 @@ body.mode-t #mem{display:none!important}
   <div id="mConsent" class="mbody" hidden></div>
   <div id="mToday" class="mbody" hidden>
     <div class="mdate"><button type="button" class="btn" id="mdPrev" aria-label="전날">◀</button><b id="mdT"></b><button type="button" class="btn" id="mdNext" aria-label="다음날">▶</button><button type="button" class="btn" id="mdToday">오늘</button></div>
+    <div class="mcard mnote" id="mNoteC" hidden><h2>코치 메모</h2><div class="in" id="mNote"></div></div>
     <div class="mcard"><h2>오늘 할 일 <span class="mbadge" id="mTodoCnt"></span></h2><div class="in" id="mTodo"></div></div>
     <div class="mcard"><h2 class="pk">오늘 기록</h2><div class="in">
       <div class="m2">
@@ -1970,6 +1975,7 @@ function renderMToday(full){
   if(st.length){h+='<ul class="mtodo">'+st.map((x,i)=>{n++;const on=isDone(x.key);if(on)ok++;const dz=doseOn(x.m,ds);return `<li class="${on?'ok':''}" style="--c:${safeColor(x.m.color)}"><input type="checkbox" id="mSt${i}" data-k="${esc(x.key)}" ${on?'checked':''}><label for="mSt${i}"><span class="t">${esc(x.m.name)}${dz?' · '+esc(dz):''}</span>${x.m.route||x.m.memo?`<small>${esc([x.m.route,x.m.memo].filter(Boolean).join(' · '))}</small>`:''}</label></li>`}).join('')+'</ul>'}
   else h+='<p class="mempty">오늘 예정된 스텍이 없어요.</p>';
   $('mTodo').innerHTML=h;$('mTodoCnt').textContent=ok+' / '+n+' 완료';
+  {const nt=S.notes[M.ath+'_'+ds],tx=nt&&String(nt.text||'').trim();$('mNoteC').hidden=!tx;$('mNote').textContent=tx||''}
   // 입력값
   document.querySelectorAll('#mToday [data-md]').forEach(el=>{if(el===document.activeElement&&!full)return;el.value=d[el.dataset.md]||''});
   document.querySelectorAll('#mToday [data-mseg]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(d[g.dataset.mseg]||'')===b.dataset.v)));
@@ -2020,6 +2026,7 @@ function mcChk(ds,P,st,d){const sv=M.ds;M.ds=ds;let menu=[];try{menu=mMenu()}cat
   return {n:1+ml+st.length,ok:wo+mo+so,wo,ml,mo,sn:st.length,so}}
 const mcPct=c=>c.ok===0?'z':c.ok>=c.n?'f':'p';
 const mcOwn=(P,d)=>!P.some(w=>w.type==='train'||!w.type)&&(String(d.wlog||'').trim()||d.wdone);
+const mNoteOf=ds=>{const n=S.notes[M.ath+'_'+ds];return n?String(n.text||'').trim():''};
 function renderMCal(){
   const t=new Date(),today=ymd(t);
   if(!MC.a)MC.a=new Date(t.getFullYear(),t.getMonth(),1);
@@ -2038,7 +2045,7 @@ function renderMCal(){
       const ds=ymd(dt),{P,d}=mcDay(ds);
       if(i%7===0){const wl=wkLabel(ds);h+=`<div class="mwl">${wl?esc(wl).replace('주차','<br>주차'):'–'}</div>`}
       const tr=trainOf(P,d),dn=tr&&!tr.c&&ds<=today;
-      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}</button>`}
+      h+=`<button type="button" class="mcd${dt.getMonth()!==m?' out':''}${ds===today?' td':''}" data-mcd="${ds}" aria-label="${fmtD(ds)}"><span class="n">${dt.getDate()}</span>${phBands(M.ath,ds)}${d.w?`<span class="kg">${esc(d.w)}kg</span>`:''}${tr?`<span class="l ${tr.c}${dn?' ok':''}">${esc(tr.t)}</span>`:''}${mNoteOf(ds)?`<span class="mo" title="${esc(mNoteOf(ds))}">${esc(mNoteOf(ds).split('\n')[0])}</span>`:''}</button>`}
     $('mcBody').innerHTML='<div class="mcg mcg8">'+h+'</div>';
   }else{
     const e=new Date(MC.w);e.setDate(e.getDate()+6);const wl=wkLabel(ymd(MC.w));$('mcT').textContent=(wl?wl+' · ':'')+(MC.w.getMonth()+1)+'/'+MC.w.getDate()+' ~ '+(e.getMonth()+1)+'/'+e.getDate();
@@ -2051,7 +2058,7 @@ function renderMCal(){
         <span><small>체중</small><b>${d.w?esc(d.w)+'kg':'–'}</b></span>
         <span class="${cls(trT)}"><small>훈련</small><b>${esc(trT)}</b></span>
         <span class="${cls(dietT)}"><small>식단</small><b>${esc(dietT)}</b></span>
-        <span><small>수면</small><b>${d.sleep?esc(d.sleep):'–'}</b></span></span></button>`}
+        <span><small>수면</small><b>${d.sleep?esc(d.sleep):'–'}</b></span>${mNoteOf(ds)?`<span class="mwn"><small>코치 메모</small><b>${esc(mNoteOf(ds))}</b></span>`:''}</span></button>`}
     $('mcBody').innerHTML='<div class="mwk">'+h+'</div>';
   }
   // 1년

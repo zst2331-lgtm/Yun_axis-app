@@ -67,7 +67,7 @@ create policy trainer_all on public.docs for all to authenticated
 
 drop policy if exists member_read on public.docs;
 create policy member_read on public.docs for select to authenticated
-  using (ath = public.my_ath() and col in ('athletes','meds','workouts','diet','daily','logs','weeks','checkins'));
+  using (ath = public.my_ath() and col in ('athletes','meds','workouts','diet','daily','logs','weeks','checkins','notes'));
 
 drop policy if exists member_insert on public.docs;
 create policy member_insert on public.docs for insert to authenticated
