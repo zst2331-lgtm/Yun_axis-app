@@ -1284,6 +1284,31 @@ function applyProfile(pr){const ch=[];if(!pr||typeof pr!=='object')return ch;
  setList('health',HEALTH,'질환·특이사항');setList('meds',ALLM,'복용 약');
  if(ch.includes('식사 횟수')){custom=null;timeOv={}}
  return ch}
+// AI 없이 상담 메모 읽기 (회원 정보를 밖으로 보내지 않음)
+function localProfile(t){const pr={},f=[];t=' '+String(t||'').replace(/[，]/g,',')+' ';const num=x=>parseFloat(x);
+ const sx=t.match(/[\s,/(](남|남자|남성|여|여자|여성)(?=[\s,/)\d]|$)/);if(sx)pr.sex=sx[1][0]==='남'?'m':'f';
+ let m=t.match(/(\d{1,2})\s*(?:세|살)/);if(m)pr.age=m[1];
+ m=t.match(/(\d{3}(?:\.\d)?)\s*(?:cm|센치|센티)/i);if(m)pr.ht=m[1];
+ let twI=-1;m=t.match(/목표\s*(?:체중)?\s*[:은는]?\s*(\d{2,3}(?:\.\d)?)\s*(?:kg|키로)/i)||t.match(/(\d{2,3}(?:\.\d)?)\s*(?:kg|키로)\s*(?:까지|으로|로|를|을)?\s*(?:목표|감량|만들|빼|증량)/i)||t.match(/(?:→|->|에서)\s*(\d{2,3}(?:\.\d)?)\s*(?:kg|키로)/i);
+ if(m){pr.tw=m[1];twI=m.index+m[0].indexOf(m[1])}
+ const kgs=[...t.matchAll(/(\d{2,3}(?:\.\d)?)\s*(?:kg|키로)/gi)].filter(x=>x.index+x[0].indexOf(x[1])!==twI&&!/근육|골격근|체지방량/.test(t.slice(Math.max(0,x.index-6),x.index)));if(kgs.length)pr.wt=kgs[0][1];
+ m=t.match(/체지방(?:률|율)?\s*[:은는]?\s*(\d{1,2}(?:\.\d)?)\s*%/)||t.match(/(\d{1,2}(?:\.\d)?)\s*%/);if(m)pr.bf=m[1];
+ m=t.match(/(\d{1,2})\s*개월/);if(m)pr.weeks=String(Math.round(num(m[1])*4.3));else{m=t.match(/(\d{1,2})\s*주\s*(?:안|동안|간|만에|후|뒤|내)/);if(m)pr.weeks=m[1]}
+ m=t.match(/주\s*(\d)\s*(?:회|번|일)/);if(m){pr.rtN=m[1];const h=t.match(/(\d(?:\.\d)?)\s*시간/),mi=t.match(/(?<!시\s{0,2})(\d{2,3})\s*분/);if(h)pr.rtMin=String(Math.round(num(h[1])*60));else if(mi)pr.rtMin=mi[1]}
+ for(const x of t.matchAll(/(오전|오후|아침|저녁|밤|새벽)?\s*(\d{1,2})\s*시\s*(반|(\d{1,2})\s*분)?\s*(?:에|쯤|경)?\s*(기상|일어|취침|잠|자고|자요|잔다|운동)/g)){
+  let h=+x[2];const mm=x[3]==='반'?30:(+x[4]||0),q=x[1]||'',k=x[5];if(h>24||mm>59)continue;
+  if(/오후|저녁|밤/.test(q)&&h<12)h+=12;
+  const key=k==='기상'||k==='일어'?'wake':k==='운동'?'wtime':'sleep';
+  if(key==='sleep'&&!q){if(h===12||h===24)h=0;else if(h>=6&&h<12)h+=12}
+  if(key==='wtime'&&!q&&h>=1&&h<6)h+=12;if(h===24)h=0;
+  pr[key]=String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0')}
+ const G=[[/재활/,'rehab'],[/유지|건강/,'maintain'],[/벌크|근비대|근육\s*키|증량/,'bulk'],[/리컴프|체지방.*근육.*유지/,'recomp'],[/감량|다이어트|빼|커팅/,'cut']];for(const[r,v]of G)if(r.test(t)){pr.goal=v;break}
+ if(!pr.goal&&pr.tw&&pr.wt)pr.goal=num(pr.tw)<num(pr.wt)?'cut':num(pr.tw)>num(pr.wt)?'gain':'maintain';
+ const J=[[/사무직|회사원|직장인|사무/,'office'],[/학생/,'student'],[/교대/,'shift'],[/야간/,'night'],[/현장|노동|육체|건설|택배/,'labor'],[/자영업|사업/,'self'],[/서비스|판매|매장/,'service']];for(const[r,v]of J)if(r.test(t)){pr.job=v;break}
+ const H=[[/고혈압|혈압/,'h_htn'],[/당뇨/,'h_dm'],[/고지혈|이상지질|콜레스테롤|중성지방/,'h_lipid'],[/투석/,'h_dial'],[/신장|콩팥/,'h_ckd'],[/지방간|간\s*질환|간수치/,'h_liver'],[/갑상선/,'h_thy'],[/골다공|골감소/,'h_bone'],[/관절|디스크|재활|인대|힘줄/,'h_joint'],[/빈혈/,'h_anemia'],[/불면|수면\s*부족|스트레스/,'h_sleep'],[/비건|채식/,'h_veg'],[/유당/,'h_lact'],[/역류|과민성|위염/,'h_gi'],[/와파린|항응고/,'h_anticoag'],[/임신|수유/,'h_preg']];
+ const hit=H.filter(([r,id])=>r.test(t)&&!(id==='h_ckd'&&/투석/.test(t))).map(x=>x[1]);
+ if(hit.length)pr.health=[...new Set([...HEALTH.filter(([i])=>$(i)&&$(i).checked).map(x=>x[0]),...hit])];
+ return pr}
 async function initAI(){let sample=null;const to=(pr,ms)=>Promise.race([pr,new Promise(r=>setTimeout(()=>r(null),ms))]);try{sample=await to(claude.use('sample'),3000)}catch(e){}
  if(!sample){try{if(parent!==window&&parent.dietSample)sample=await to(parent.dietSample(),5000)}catch(e){}}
  if(!sample)return;$('aiBox').hidden=false;
@@ -1323,7 +1348,11 @@ ${t||'(없음, 사진만)'}`,{modelTier:'default',...(imgs.length?{images:imgs}:
     nf('smm','골격근량','kg');nf('fm','체지방량','kg');nf('bmr','인바디 기초대사량','kcal');nf('vfl','내장지방 레벨','');if(ib.date)ex.push('측정일 '+String(ib.date).slice(0,20));
     $('ibMsg').textContent=(ch.length?`${ch.join(', ')}을(를) 채웠습니다.`:'바꿀 항목을 찾지 못했습니다.')+(ex.length?` 참고: ${ex.join(' · ')}.`:'')+(res&&res.note?' '+String(res.note).slice(0,200):'');
     if(ch.length){ibImgs=[];$('ibF').value='';ibShow()}
-   }catch(e){$('ibMsg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='no_consent'?'이 회원은 AI 분석에 동의하지 않아서 쓸 수 없습니다.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'읽지 못했습니다. 사진이 선명한지 확인하고 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
+   }catch(e){if(e&&/^(no_consent|ai_setup|ai_key|ai_auth|not_granted|network)$/.test(e.code||'')){
+     if(!t){$('ibMsg').textContent=(e.code==='no_consent'?'이 회원은 AI 분석에 동의하지 않아서 ':'AI가 연결되지 않아 ')+'사진은 읽을 수 없어요. 인바디 수치를 글로 적어 주세요.';return}
+     const ch=applyProfile(localProfile(t));if(ch.length){ibPrev=before;$('ibUndo').hidden=false;render()}
+     $('ibMsg').textContent=(ch.length?`${ch.join(', ')}을(를) 채웠습니다.`:'바꿀 항목을 찾지 못했습니다. 예처럼 "남 34세 175cm 82kg 체지방 24%"로 적어 주세요.')+' (AI 없이 이 기기에서만 읽었어요'+(e.code==='no_consent'?' · 회원 정보는 밖으로 보내지 않았어요':'')+(ibImgs.length?' · 사진은 읽지 않았어요':'')+')';return}
+    $('ibMsg').textContent=e&&e.code==='rate_limited'?'요청이 많아 잠시 후 다시 시도해 주세요.':e&&e.code==='no_consent'?'이 회원은 AI 분석에 동의하지 않아서 쓸 수 없습니다.':e&&e.code==='not_granted'?'AI 사용 권한이 없어 쓸 수 없습니다.':'읽지 못했습니다. 사진이 선명한지 확인하고 다시 시도해 주세요.'+((e&&(e.code||e.message))?' ('+String(e.code||e.message).slice(0,120)+')':'')}
    finally{$('ibGo').disabled=false}});
  }
  // ---- 2페이지: 인바디 사진 붙여넣기 → 바로 기록 ----
